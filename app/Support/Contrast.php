@@ -8,7 +8,7 @@ namespace App\Support;
  */
 final class Contrast
 {
-    private const INK = '#2E2A27';
+    private const INK = '#12261D';
 
     private const WHITE = '#FFFFFF';
 

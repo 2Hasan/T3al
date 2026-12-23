@@ -1,16 +1,27 @@
 @import 'tailwindcss';
+@import './fonts.css';
 @import './brand-tokens.css';
+@import './components.css';
 
-@source '../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php';
-@source '../../storage/framework/views/*.php';
 @source '../views';
+@source not '../views/filament';
 
-html {
-    -webkit-text-size-adjust: 100%;
-}
+@layer base {
+    html {
+        -webkit-text-size-adjust: 100%;
+        font-family: var(--font-sans);
+    }
 
-html[dir='rtl'] {
-    font-family: var(--font-arabic);
+    body {
+        background: var(--canvas);
+        color: var(--ink);
+        text-wrap: pretty;
+    }
+
+    :focus-visible {
+        outline: 3px solid var(--color-mint-500);
+        outline-offset: 3px;
+    }
 }
 
 @media (prefers-reduced-motion: no-preference) {
@@ -19,56 +30,58 @@ html[dir='rtl'] {
     }
 }
 
-:focus-visible {
-    outline: 3px solid var(--color-teal-deep);
-    outline-offset: 3px;
-}
-
-.surface-dark :focus-visible {
-    outline-color: var(--color-brand);
-}
-
-.surface-brand :focus-visible {
-    outline-color: var(--color-ink);
-}
-
-.surface-teal :focus-visible {
-    outline-color: var(--color-ink);
-}
-
 .skip-link {
     position: absolute;
     inset-inline-start: 1rem;
-    top: -4rem;
+    top: -5rem;
     z-index: 50;
-    border-radius: 0.75rem;
-    background: var(--color-ink);
+    border-radius: var(--radius-control);
+    background: var(--ink);
     padding: 0.75rem 1rem;
-    color: var(--color-cream);
-    font-weight: 700;
+    color: #FFFFFF;
+    font-weight: 600;
 }
 
 .skip-link:focus {
     top: 1rem;
 }
 
+/* An empty place on a loyalty card, with its stamp inside. */
+.stamp-slot {
+    display: inline-flex;
+    flex-shrink: 0;
+    border-width: 2px;
+    border-style: dashed;
+    border-color: var(--color-mint-500);
+    border-radius: 9999px;
+}
+
+.stamp-slot > * {
+    margin: -2px;
+    width: calc(100% + 4px);
+    height: calc(100% + 4px);
+}
+
 /* Scroll reveal: only when the page has JavaScript (html.js is set in the head). */
-.js .reveal {
-    opacity: 0;
-    transform: translateY(16px);
-    transition: opacity 700ms ease, transform 700ms ease;
-    transition-delay: var(--d, 0ms);
-}
-
-.js .reveal.is-in {
-    opacity: 1;
-    transform: none;
-}
-
-@media (prefers-reduced-motion: reduce) {
+@media (prefers-reduced-motion: no-preference) {
     .js .reveal {
+        opacity: 0;
+        transform: translateY(14px);
+        transition: opacity 600ms ease, transform 600ms ease;
+        transition-delay: var(--d, 0ms);
+    }
+
+    .js .reveal.is-in {
         opacity: 1;
         transform: none;
-        transition: none;
+    }
+
+    .js .stamp-slot > * {
+        opacity: 0;
+    }
+
+    .js .is-in .stamp-slot > * {
+        animation: var(--animate-stamp);
+        animation-delay: calc(var(--d, 0ms) + 350ms);
     }
 }

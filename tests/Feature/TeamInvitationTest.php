@@ -9,7 +9,7 @@ use App\Models\AppSetting;
 use App\Models\Invitation;
 use App\Models\Merchant;
 use App\Models\User;
-use Filament\Facades\Filament;
+use Filament\Actions\Testing\TestAction;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Mail;
 use Livewire\Livewire;
@@ -18,21 +18,6 @@ use Tests\TestCase;
 class TeamInvitationTest extends TestCase
 {
     use RefreshDatabase;
-
-    private function memberOf(Merchant $merchant, MerchantRole $role): User
-    {
-        $user = User::factory()->create();
-        $merchant->users()->attach($user, ['role' => $role->value]);
-
-        return $user;
-    }
-
-    private function actingInPanel(User $user, Merchant $merchant): void
-    {
-        $this->actingAs($user);
-        Filament::setCurrentPanel('merchant');
-        Filament::setTenant($merchant);
-    }
 
     /** Pulls the plain token out of the sent invitation email. */
     private function tokenFromMail(): string
@@ -122,5 +107,79 @@ class TeamInvitationTest extends TestCase
         $this->assertSame(1, Invitation::where('email', 'again@example.com')->count());
         $this->get("/invite/{$old}")->assertNotFound();
         $this->get("/invite/{$new}")->assertOk();
+    }
+
+    public function test_the_owner_resends_and_cancels_an_invitation_from_the_page(): void
+    {
+        Mail::fake();
+        AppSetting::storeMail(['host' => 'smtp.example.com', 'port' => 587, 'encryption' => 'tls', 'from_address' => 'hello@example.com', 'from_name' => 'T3al']);
+        $shop = $this->shopWith();
+        $owner = $this->actingAsOwnerOf($shop);
+        Invitation::issue($shop, 'waiting@example.com', MerchantRole::Staff, $owner);
+
+        $page = Livewire::test(Team::class)
+            ->assertSee('waiting@example.com')
+            ->call('resend', Invitation::sole()->id)
+            ->assertNotified(__('app.team_invite_sent', ['email' => 'waiting@example.com']));
+        Mail::assertSent(TeamInvitation::class, 1);
+
+        $page->callAction(TestAction::make('revoke')->arguments(['invitation' => Invitation::sole()->id]))
+            ->assertHasNoActionErrors()
+            ->assertDontSee('waiting@example.com');
+        $this->assertSame(0, Invitation::count());
+    }
+
+    public function test_the_owner_removes_a_cashier_but_not_another_owner(): void
+    {
+        $shop = $this->shopWith();
+        $partner = $this->memberOf($shop, MerchantRole::Owner);
+        $staff = $this->memberOf($shop, MerchantRole::Staff);
+        $this->actingAsOwnerOf($shop);
+
+        Livewire::test(Team::class)
+            ->callAction(TestAction::make('remove')->arguments(['member' => $staff->id]))
+            ->assertHasNoActionErrors()
+            ->call('removeMember', $partner->id);
+
+        $this->assertNull($shop->roleOf($staff));
+        $this->assertSame(MerchantRole::Owner, $shop->roleOf($partner));
+    }
+
+    public function test_someone_already_in_the_team_keeps_their_role(): void
+    {
+        $shop = $this->shopWith();
+        $owner = $this->memberOf($shop, MerchantRole::Owner);
+        $token = Invitation::issue($shop, $owner->email, MerchantRole::Staff, $owner);
+
+        $this->actingAs($owner)->post("/invite/{$token}")->assertRedirect("/app/{$shop->slug}");
+
+        $this->assertSame(MerchantRole::Owner, $shop->roleOf($owner));
+    }
+
+    public function test_the_link_alone_does_not_sign_anyone_in_to_an_existing_account(): void
+    {
+        $shop = $this->shopWith();
+        $person = User::factory()->create();
+        $token = Invitation::issue($shop, $person->email, MerchantRole::Staff, $this->memberOf($shop, MerchantRole::Owner));
+
+        $this->get("/invite/{$token}")->assertOk()->assertDontSee('name="password"', false);
+        $this->post("/invite/{$token}")->assertRedirect('/app/login');
+
+        $this->assertGuest();
+        $this->assertSame(MerchantRole::Staff, $shop->roleOf($person));
+    }
+
+    public function test_a_mistake_in_the_invitation_form_is_explained_in_arabic(): void
+    {
+        $shop = $this->shopWith();
+        $token = Invitation::issue($shop, 'new@example.com', MerchantRole::Staff, $this->memberOf($shop, MerchantRole::Owner));
+
+        $this->from("/invite/{$token}")->followingRedirects()
+            ->post("/invite/{$token}", ['name' => '', 'password' => 'short', 'password_confirmation' => 'other'])
+            ->assertOk()
+            ->assertSee(__('validation.required', ['attribute' => __('app.your_name')], 'ar'))
+            ->assertSee(__('validation.min.string', ['attribute' => __('validation.attributes.password', [], 'ar'), 'min' => 8], 'ar'));
+
+        $this->assertFalse(User::where('email', 'new@example.com')->exists());
     }
 }

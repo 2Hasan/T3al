@@ -14,9 +14,7 @@ use App\Models\LoyaltyProgram;
 use App\Models\Merchant;
 use App\Models\Order;
 use App\Models\Plan;
-use App\Models\User;
 use App\Support\MailSettings;
-use Filament\Facades\Filament;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Mail;
 use Livewire\Livewire;
@@ -26,21 +24,6 @@ use Tests\TestCase;
 class SecurityHardeningTest extends TestCase
 {
     use RefreshDatabase;
-
-    private function memberOf(Merchant $merchant, MerchantRole $role): User
-    {
-        $user = User::factory()->create();
-        $merchant->users()->attach($user, ['role' => $role->value]);
-
-        return $user;
-    }
-
-    private function actingInPanel(User $user, Merchant $merchant): void
-    {
-        $this->actingAs($user);
-        Filament::setCurrentPanel('merchant');
-        Filament::setTenant($merchant);
-    }
 
     private function saveSmtp(array $overrides = []): void
     {

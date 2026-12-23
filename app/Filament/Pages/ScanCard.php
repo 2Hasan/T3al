@@ -4,43 +4,75 @@ namespace App\Filament\Pages;
 
 use App\Actions\AddStamp;
 use App\Actions\IssueLoyaltyCard;
+use App\Actions\PlaceOrder;
 use App\Actions\RedeemReward;
+use App\Actions\ReverseCardActivity;
+use App\Enums\PanelSection;
+use App\Exceptions\ActivityCannotBeReversed;
 use App\Exceptions\NoRewardAvailable;
+use App\Filament\Concerns\InteractsWithShop;
+use App\Filament\Resources\LoyaltyCards\LoyaltyCardResource;
 use App\Models\CardActivity;
 use App\Models\LoyaltyCard;
-use App\Models\Merchant;
-use App\Models\User;
+use App\Models\Offer;
 use App\Support\BahrainPhone;
+use App\Support\Birthday;
+use App\Support\CardFinder;
+use App\Support\Digits;
+use App\Support\StampOffers;
+use App\Support\SupportContact;
 use BackedEnum;
 use chillerlan\QRCode\QRCode;
 use Closure;
 use Filament\Actions\Action;
-use Filament\Facades\Filament;
 use Filament\Forms\Components\TextInput;
 use Filament\Notifications\Notification;
 use Filament\Pages\Page;
 use Filament\Support\Icons\Heroicon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Computed;
+use Livewire\Attributes\Locked;
+use UnitEnum;
 
 /**
- * The till screen. Cashiers register new customers here, hand them their card
- * link, and stamp or redeem by scanning (or typing) a card code or phone number.
+ * The till screen. Cashiers scan or type a card, stamp it, redeem a reward, start an order
+ * for the customer, register new customers and hand them their card.
  */
 class ScanCard extends Page
 {
+    use InteractsWithShop;
+
+    private const LOOKUPS_PER_MINUTE = 30;
+
     protected string $view = 'filament.pages.scan-card';
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedQrCode;
 
+    protected static string|UnitEnum|null $navigationGroup = PanelSection::Today;
+
+    protected static ?int $navigationSort = 1;
+
+    public string $search = '';
+
+    #[Locked]
+    public ?int $cardId = null;
+
+    public bool $showCardLink = false;
+
+    /** A phone number that was searched and has no card yet, offered for registration. */
+    public ?string $unknownPhone = null;
+
+    public int $quantity = 1;
+
+    public string $orderNumber = '';
+
+    public string $orderNote = '';
+
     public static function canAccess(): bool
     {
-        $shop = Filament::getTenant();
-
-        return $shop instanceof Merchant
-            && $shop->isOperational()
-            && $shop->hasFeature('loyalty_cards');
+        return static::shopHas('loyalty_cards');
     }
 
     public function getTitle(): string
@@ -53,52 +85,58 @@ class ScanCard extends Page
         return __('app.scan_card');
     }
 
-    protected static ?int $navigationSort = 1;
-
-    public string $search = '';
-
-    public ?int $cardId = null;
-
-    public bool $showCardLink = false;
+    public function getSubheading(): string
+    {
+        return __('app.scan_subtitle');
+    }
 
     /**
      * @return array<int, Action>
      */
     protected function getHeaderActions(): array
     {
-        return [
-            Action::make('registerCustomer')
-                ->label(__('app.new_customer'))
-                ->icon(Heroicon::OutlinedUserPlus)
-                ->modalHeading(__('app.register_customer'))
-                ->modalSubmitActionLabel(__('app.register_and_give_card'))
-                ->schema([
-                    TextInput::make('name')
-                        ->label(__('app.customer_name'))
-                        ->required()
-                        ->maxLength(60),
-                    TextInput::make('phone')
-                        ->label(__('app.phone_number'))
-                        ->tel()
-                        ->required()
-                        ->maxLength(20)
-                        ->extraInputAttributes(['dir' => 'ltr'])
-                        ->placeholder(__('app.phone_placeholder'))
-                        ->rule(fn (): Closure => function (string $attribute, mixed $value, Closure $fail): void {
-                            if (! BahrainPhone::isValid((string) $value)) {
-                                $fail(__('app.invalid_phone'));
-                            }
-                        }),
-                ])
-                ->action(function (array $data, IssueLoyaltyCard $issueLoyaltyCard): void {
-                    $this->registerCustomer($data['name'], $data['phone'], $issueLoyaltyCard);
-                }),
-        ];
+        return [$this->registerCustomerAction()];
     }
 
-    public function registerCustomer(string $name, string $phone, IssueLoyaltyCard $issueLoyaltyCard): void
+    public function registerCustomerAction(): Action
     {
-        $program = $this->merchant()->activeProgram();
+        return Action::make('registerCustomer')
+            ->label(__('app.new_customer'))
+            ->icon(Heroicon::OutlinedUserPlus)
+            ->color('gray')
+            ->modalHeading(__('app.register_customer'))
+            ->modalDescription(__('app.register_customer_help'))
+            ->modalSubmitActionLabel(__('app.register_and_give_card'))
+            ->modalWidth('md')
+            ->fillForm(fn (array $arguments): array => ['phone' => $arguments['phone'] ?? null])
+            ->schema([
+                TextInput::make('phone')
+                    ->label(__('app.phone_number'))
+                    ->tel()
+                    ->required()
+                    ->maxLength(20)
+                    ->extraInputAttributes(['dir' => 'ltr', 'inputmode' => 'tel', 'autocomplete' => 'off'])
+                    ->placeholder(__('app.phone_placeholder'))
+                    ->rule(fn (): Closure => function (string $attribute, mixed $value, Closure $fail): void {
+                        if (! BahrainPhone::isValid((string) $value)) {
+                            $fail(__('app.invalid_phone'));
+                        }
+                    }),
+                TextInput::make('name')
+                    ->label(__('app.customer_name'))
+                    ->required()
+                    ->maxLength(60)
+                    ->extraInputAttributes(['autocomplete' => 'off']),
+                LoyaltyCardResource::birthdayField(static::shop()),
+            ])
+            ->action(function (array $data, IssueLoyaltyCard $issueLoyaltyCard): void {
+                $this->registerCustomer($data['name'], $data['phone'], Birthday::date($data['birth_day'] ?? null, $data['birth_month'] ?? null), $issueLoyaltyCard);
+            });
+    }
+
+    protected function registerCustomer(string $name, string $phone, ?string $birthday, IssueLoyaltyCard $issueLoyaltyCard): void
+    {
+        $program = static::shop()->activeProgram();
 
         if ($program === null) {
             Notification::make()
@@ -110,12 +148,10 @@ class ScanCard extends Page
             return;
         }
 
-        $card = $issueLoyaltyCard->handle($program, $name, $phone);
+        $card = $issueLoyaltyCard->handle($program, $name, $phone, $birthday);
 
-        $this->search = '';
-        $this->cardId = $card->id;
+        $this->open($card);
         $this->showCardLink = true;
-        unset($this->card);
 
         Notification::make()
             ->title($card->wasRecentlyCreated ? __('app.customer_registered') : __('app.customer_already_registered'))
@@ -131,48 +167,58 @@ class ScanCard extends Page
 
     public function lookup(): void
     {
-        $this->cardId = null;
+        $this->resetErrorBag();
+        $this->unknownPhone = null;
         $term = trim($this->search);
 
         if ($term === '') {
-            return;
-        }
-
-        if (! $this->withinLookupLimit()) {
-            Notification::make()->title(__('app.lookup_limit'))->warning()->send();
+            $this->addError('search', __('app.search_empty'));
 
             return;
         }
 
-        $card = $this->merchant()->loyaltyCards()
-            ->where('code', strtoupper($term))
-            ->first();
-
-        if ($card === null && BahrainPhone::isValid($term)) {
-            $card = $this->merchant()->loyaltyCards()
-                ->whereRelation('customer', 'phone', BahrainPhone::normalize($term))
-                ->latest('id')
-                ->first();
-        }
-
-        if ($card === null) {
-            Notification::make()->title(__('app.card_not_found'))->danger()->send();
-
+        if ($this->openCardFor($term)) {
             return;
         }
 
-        $this->cardId = $card->id;
-        $this->showCardLink = false;
-        unset($this->card);
+        $this->unknownPhone = BahrainPhone::isValid($term) ? $term : null;
+        $this->addError('search', $this->unknownPhone === null ? __('app.card_not_found') : __('app.phone_not_registered'));
     }
 
     public function lookupScanned(string $code): void
     {
-        $this->search = $code;
-        $this->lookup();
+        $this->reset('search', 'unknownPhone');
+        $this->resetErrorBag();
+
+        if (! $this->openCardFor(mb_substr($code, 0, 300))) {
+            $this->addError('search', __('app.scanned_not_a_card'));
+        }
     }
 
-    public function addStamp(AddStamp $addStamp, int $quantity = 1): void
+    /**
+     * Opens the card a cashier typed or scanned, and says whether there is one.
+     */
+    protected function openCardFor(string $term): bool
+    {
+        if (! $this->withinLookupLimit()) {
+            throw ValidationException::withMessages(['search' => __('app.lookup_limit')]);
+        }
+
+        $card = CardFinder::find(static::shop(), $term);
+
+        if ($card === null) {
+            $this->cardId = null;
+            unset($this->card);
+
+            return false;
+        }
+
+        $this->open($card);
+
+        return true;
+    }
+
+    public function addStamp(AddStamp $addStamp, ?int $quantity = null): void
     {
         $card = $this->card;
 
@@ -180,23 +226,24 @@ class ScanCard extends Page
             return;
         }
 
+        $quantity = max(1, min(AddStamp::MAX_STAMPS_PER_SCAN, $quantity ?? $this->quantity));
         $rewardsBefore = $card->rewards_available;
         $lifetimeBefore = $card->lifetime_stamps;
-        $card = $addStamp->handle($card, $this->staff(), $quantity);
-        unset($this->card);
+
+        $card = $addStamp->handle($card, static::staff(), $quantity);
+        $this->refreshCard();
 
         // Stamps beyond the scanned quantity came from an active offer.
         $bonus = ($card->lifetime_stamps - $lifetimeBefore) - $quantity;
-
-        if ($card->rewards_available > $rewardsBefore) {
-            Notification::make()->title(__('app.reward_earned'))->success()->send();
-
-            return;
-        }
+        $earnedReward = $card->rewards_available > $rewardsBefore;
 
         Notification::make()
-            ->title($quantity === 1 ? __('app.stamp_added') : __('app.stamps_added_many', ['count' => $quantity]))
-            ->body($bonus > 0 ? __('app.offer_bonus_applied', ['count' => $bonus]) : null)
+            ->title($earnedReward
+                ? __('app.reward_earned')
+                : trans_choice('app.stamps_added', $quantity, ['count' => $quantity]))
+            ->body($bonus > 0
+                ? __('app.offer_bonus_applied', ['stamps' => trans_choice('app.stamps_count', $bonus, ['count' => $bonus])])
+                : null)
             ->success()
             ->send();
     }
@@ -210,20 +257,87 @@ class ScanCard extends Page
         }
 
         try {
-            $redeemReward->handle($card, $this->staff());
+            $redeemReward->handle($card, static::staff());
         } catch (NoRewardAvailable $exception) {
             Notification::make()->title($exception->getMessage())->danger()->send();
 
             return;
         }
 
-        unset($this->card);
-        Notification::make()->title(__('app.reward_redeemed'))->success()->send();
+        $this->refreshCard();
+        Notification::make()
+            ->title(__('app.reward_given'))
+            ->body($card->loyaltyProgram->reward_label)
+            ->success()
+            ->send();
+    }
+
+    /**
+     * Takes back the last operation on the open card, for a stamp given by mistake.
+     */
+    public function undo(int $activityId, ReverseCardActivity $reverseCardActivity): void
+    {
+        $activity = $this->card?->activities()->find($activityId);
+
+        if ($activity === null) {
+            return;
+        }
+
+        try {
+            $reverseCardActivity->handle($activity, static::staff());
+        } catch (ActivityCannotBeReversed $exception) {
+            Notification::make()->title($exception->getMessage())->danger()->send();
+
+            return;
+        } finally {
+            $this->refreshCard();
+        }
+
+        Notification::make()->title(__('app.undone'))->body($activity->summary())->success()->send();
+    }
+
+    /**
+     * Starts an order for the open card, so the cashier does not have to look it up again.
+     */
+    public function submitOrder(PlaceOrder $placeOrder): void
+    {
+        abort_unless($this->canTakeOrders(), 403);
+
+        $card = $this->card;
+
+        if ($card === null) {
+            return;
+        }
+
+        $this->orderNumber = Digits::latin($this->orderNumber);
+
+        $data = $this->validate(
+            ['orderNumber' => PlaceOrder::numberRules(), 'orderNote' => PlaceOrder::noteRules()],
+            attributes: ['orderNumber' => __('app.order_number'), 'orderNote' => __('app.order_note')],
+        );
+
+        $order = $placeOrder->handle(static::shop(), $card, (int) $data['orderNumber'], $data['orderNote'], static::staff());
+        $this->reset('orderNumber', 'orderNote');
+        $this->dispatch('refresh-sidebar');
+
+        Notification::make()
+            ->title(__('app.order_created_number', ['number' => $order->number]))
+            ->body(__('app.order_created_help'))
+            ->success()
+            ->send();
     }
 
     public function clear(): void
     {
-        $this->reset('search', 'cardId', 'showCardLink');
+        $this->reset('search', 'cardId', 'showCardLink', 'unknownPhone', 'quantity', 'orderNumber', 'orderNote');
+        $this->resetErrorBag();
+        unset($this->card, $this->activities, $this->recentActivities);
+        $this->dispatch('card-closed');
+    }
+
+    public function canTakeOrders(): bool
+    {
+        return static::shopHas('order_queue');
     }
 
     /**
@@ -241,14 +355,14 @@ class ScanCard extends Page
         $url = route('cards.show', $card);
         $message = __('app.customer_whatsapp', [
             'name' => $card->customer->name,
-            'shop' => $this->merchant()->name,
+            'shop' => static::shop()->name,
             'url' => $url,
         ]);
 
         return [
             'url' => $url,
             'qrCode' => (new QRCode)->render($url),
-            'whatsappUrl' => 'https://wa.me/'.$card->customer->phone.'?text='.rawurlencode($message),
+            'whatsappUrl' => SupportContact::whatsapp($card->customer->phone, $message),
         ];
     }
 
@@ -259,54 +373,86 @@ class ScanCard extends Page
             return null;
         }
 
-        return $this->merchant()->loyaltyCards()
-            ->with(['customer', 'loyaltyProgram'])
+        return static::shop()->loyaltyCards()
+            ->with(['customer', 'loyaltyProgram', 'merchant'])
             ->find($this->cardId);
     }
 
     /**
-     * Thirty lookups per minute per staff member. A card code or phone search is
-     * cheap for a cashier, but not for a script trying many numbers.
+     * The last operations on the open card, undone ones included.
+     *
+     * @return Collection<int, CardActivity>
      */
-    protected function withinLookupLimit(): bool
+    #[Computed]
+    public function activities(): Collection
     {
-        $key = 'lookup:'.Filament::auth()->id();
-
-        if (RateLimiter::tooManyAttempts($key, 30)) {
-            return false;
-        }
-
-        RateLimiter::hit($key, 60);
-
-        return true;
+        return $this->card?->activities()->with('user')->latest('id')->limit(5)->get() ?? collect();
     }
 
     /**
-     * The last few stamps and rewards at this shop, shown while no card is open
-     * so the till never looks empty.
+     * The operation the undo button works on, or null when there is nothing this person may undo.
+     */
+    public function undoableId(): ?int
+    {
+        $card = $this->card;
+        $latest = $card?->activities()->counted()->latest('id')->first();
+
+        return $latest !== null && ReverseCardActivity::allowed($latest, $card, static::staff()) ? $latest->id : null;
+    }
+
+    /**
+     * Offers the open card gets on this visit.
+     *
+     * @return Collection<int, Offer>
+     */
+    public function offers(): Collection
+    {
+        return $this->card === null ? collect() : StampOffers::applying($this->card, static::shop(), now());
+    }
+
+    /**
+     * The shop's last operations, shown while no card is open.
      *
      * @return Collection<int, CardActivity>
      */
     #[Computed]
     public function recentActivities(): Collection
     {
-        return CardActivity::query()
-            ->where('merchant_id', $this->merchant()->id)
-            ->with('loyaltyCard.customer')
+        return static::shop()->cardActivities()
+            ->with(['loyaltyCard.customer', 'user'])
             ->latest('id')
             ->limit(6)
             ->get();
     }
 
-    protected function merchant(): Merchant
+    protected function open(LoyaltyCard $card): void
     {
-        /** @var Merchant */
-        return Filament::getTenant();
+        $this->reset('search', 'showCardLink', 'unknownPhone', 'quantity', 'orderNumber', 'orderNote');
+        $this->resetErrorBag();
+        $this->cardId = $card->id;
+        unset($this->card, $this->activities, $this->cardLink);
+        $this->dispatch('card-opened');
     }
 
-    protected function staff(): User
+    protected function refreshCard(): void
     {
-        /** @var User */
-        return Filament::auth()->user();
+        $this->quantity = 1;
+        unset($this->card, $this->activities, $this->recentActivities);
+    }
+
+    /**
+     * A card or phone search is cheap for a cashier, but not for a script trying many numbers.
+     */
+    protected function withinLookupLimit(): bool
+    {
+        $key = 'lookup:'.static::staff()->id;
+
+        if (RateLimiter::tooManyAttempts($key, self::LOOKUPS_PER_MINUTE)) {
+            return false;
+        }
+
+        RateLimiter::hit($key, 60);
+
+        return true;
     }
 }

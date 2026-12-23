@@ -23,6 +23,17 @@ class PlanFeatures
         ];
     }
 
+    /**
+     * Offers and analytics work with stamps, so a plan that sells them without loyalty
+     * cards would give the shop empty pages.
+     *
+     * @param  array<int, string>  $features
+     */
+    public static function lackLoyaltyCards(array $features): bool
+    {
+        return array_intersect(['smart_offers', 'analytics'], $features) !== [] && ! in_array('loyalty_cards', $features, true);
+    }
+
     /** @return array<string, string> */
     public static function options(): array
     {
@@ -33,5 +44,21 @@ class PlanFeatures
         }
 
         return $options;
+    }
+
+    /**
+     * One line on what each feature gives the shop.
+     *
+     * @return array<string, string>
+     */
+    public static function descriptions(): array
+    {
+        $descriptions = [];
+
+        foreach (self::keys() as $key) {
+            $descriptions[$key] = __('app.feature_'.$key.'_help');
+        }
+
+        return $descriptions;
     }
 }

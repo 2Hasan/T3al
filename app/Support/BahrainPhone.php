@@ -12,12 +12,7 @@ class BahrainPhone
 {
     public static function normalize(string $input): string
     {
-        $digits = preg_replace('/\D+/', '', strtr($input, [
-            '٠' => '0', '١' => '1', '٢' => '2', '٣' => '3', '٤' => '4',
-            '٥' => '5', '٦' => '6', '٧' => '7', '٨' => '8', '٩' => '9',
-        ]));
-
-        $digits = preg_replace('/^(00)?973/', '', $digits);
+        $digits = preg_replace('/^(00)?973/', '', Digits::only($input));
 
         if (! preg_match('/^[3-9]\d{7}$/', $digits)) {
             throw new InvalidArgumentException(__('app.invalid_phone'));

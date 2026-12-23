@@ -9,6 +9,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Str;
+use Spatie\LaravelMobilePass\Enums\Platform;
 use Spatie\LaravelMobilePass\Models\Concerns\HasMobilePasses;
 use Spatie\LaravelMobilePass\Models\MobilePass;
 
@@ -50,17 +51,18 @@ class LoyaltyCard extends Model
     }
 
     /**
+     * The customer's wallet card on this platform. Copies made before the card link was
+     * renewed are expired and do not count.
+     */
+    public function walletPass(Platform $platform): ?MobilePass
+    {
+        return $this->mobilePasses()->where('platform', $platform)->whereNull('expired_at')->first();
+    }
+
+    /**
      * Links a freshly created wallet pass to this card. Saved quietly because the
      * package treats any update as a balance change and would push it to the wallet.
      */
-    /**
-     * Gives the card a new code. The old card link and QR stop working immediately.
-     */
-    public function rotateCode(): void
-    {
-        $this->update(['code' => static::generateCode()]);
-    }
-
     public function attachMobilePass(MobilePass $mobilePass): void
     {
         $mobilePass->model()->associate($this);
@@ -102,6 +104,39 @@ class LoyaltyCard extends Model
     public function activities(): HasMany
     {
         return $this->hasMany(CardActivity::class);
+    }
+
+    /**
+     * @return HasMany<Order, $this>
+     */
+    public function orders(): HasMany
+    {
+        return $this->hasMany(Order::class);
+    }
+
+    /**
+     * @return HasMany<PushSubscription, $this>
+     */
+    public function pushSubscriptions(): HasMany
+    {
+        return $this->hasMany(PushSubscription::class);
+    }
+
+    /**
+     * The balance as it is now, stored with each operation so it can be undone.
+     *
+     * @return array{stamps: int, rewards_available: int, lifetime_stamps: int, rewards_redeemed: int, last_visit_at: ?string, birthday_bonus_at: ?string}
+     */
+    public function balanceSnapshot(): array
+    {
+        return [
+            'stamps' => $this->stamps,
+            'rewards_available' => $this->rewards_available,
+            'lifetime_stamps' => $this->lifetime_stamps,
+            'rewards_redeemed' => $this->rewards_redeemed,
+            'last_visit_at' => $this->last_visit_at?->toIso8601String(),
+            'birthday_bonus_at' => $this->birthday_bonus_at?->toIso8601String(),
+        ];
     }
 
     public function stampsRemaining(): int

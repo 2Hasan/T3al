@@ -37,24 +37,37 @@ class BillingTest extends TestCase
 
     public function test_a_payment_activates_the_shop_and_extends_it_by_the_months_paid(): void
     {
+        $this->travelTo(Carbon::parse('2027-11-30 12:00', 'Asia/Bahrain'));
         $merchant = $this->shopOnPlan(['status' => MerchantStatus::Suspended]);
 
         app(RecordPayment::class)->handle($merchant, 3, '9.000', Carbon::today(), 'TRF-1', null, null);
 
         $merchant->refresh();
         $this->assertSame(MerchantStatus::Active, $merchant->status);
-        $this->assertTrue($merchant->paid_until->isFuture());
-        $this->assertTrue($merchant->paid_until->gte(now()->addMonths(3)->subMinute()));
+        // 2028 is a leap year.
+        $this->assertSame('2028-02-29', $merchant->paid_until->toDateString());
         $this->assertSame(1, Payment::count());
     }
 
     public function test_paying_early_stacks_the_months_on_the_current_end_date(): void
     {
+        $this->travelTo(Carbon::parse('2027-03-10 12:00', 'Asia/Bahrain'));
         $merchant = $this->shopOnPlan(['status' => MerchantStatus::Active, 'paid_until' => now()->addMonth()]);
 
         app(RecordPayment::class)->handle($merchant, 1, '3.000', Carbon::today(), null, null, null);
 
-        $this->assertTrue($merchant->refresh()->paid_until->gte(now()->addMonths(2)->subMinute()));
+        $this->assertSame('2027-05-10', $merchant->refresh()->paid_until->toDateString());
+    }
+
+    public function test_paid_months_follow_the_calendar_of_the_shop(): void
+    {
+        // On the server's clock this moment is still the last day of February.
+        $this->travelTo(Carbon::parse('2027-02-10 12:00', 'Asia/Bahrain'));
+        $merchant = $this->shopOnPlan(['status' => MerchantStatus::Active, 'paid_until' => Carbon::parse('2027-03-01 01:30', 'Asia/Bahrain')->utc()]);
+
+        app(RecordPayment::class)->handle($merchant, 1, '3.000', Carbon::today(), null, null, null);
+
+        $this->assertSame('2027-04-01', $merchant->refresh()->paid_until->setTimezone('Asia/Bahrain')->toDateString());
     }
 
     public function test_expired_trials_and_paid_periods_are_suspended(): void

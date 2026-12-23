@@ -1,42 +1,48 @@
-<x-public-layout :title="__('app.invite_accept_title')">
-    <main class="mx-auto max-w-md px-4 py-16">
-        <div class="rounded-[1.5rem] bg-white p-8 shadow-sm ring-1 ring-ink/10">
-            <h1 class="text-2xl font-black tracking-tight">{{ __('app.invite_accept_heading', ['shop' => $invitation->merchant->name]) }}</h1>
-            <p class="mt-2 text-sm text-ink-soft">{{ __('app.invite_accept_for', ['email' => $invitation->email]) }}</p>
+@php($shop = $invitation->merchant)
 
-            @php($hasAccount = \App\Models\User::where('email', $invitation->email)->exists())
+<x-public-layout :title="__('app.invite_accept_heading', ['shop' => $shop->name])" :shop="$shop">
+    <x-slot:head>
+        <meta name="robots" content="noindex">
+    </x-slot:head>
 
-            <form method="POST" action="{{ route('invitations.accept', $token) }}" class="mt-8 space-y-5">
-                @csrf
+    <div class="card p-6 sm:p-8">
+        <h1 class="text-2xl leading-snug font-bold">{{ __('app.invite_accept_heading', ['shop' => $shop->name]) }}</h1>
+        <p class="mt-2 leading-relaxed text-muted">
+            {{ $hasAccount ? __('app.invite_existing_account') : __('app.invite_new_account') }}
+        </p>
 
-                @unless ($hasAccount)
-                    <div>
-                        <label for="name" class="block text-sm font-bold">{{ __('app.customer_name') }}</label>
-                        <input id="name" name="name" type="text" required maxlength="60" value="{{ old('name') }}"
-                               class="mt-2 min-h-12 w-full rounded-xl border border-ink/15 bg-white px-4">
-                        @error('name')<p class="mt-1 text-sm text-danger">{{ $message }}</p>@enderror
-                    </div>
+        <form method="POST" action="{{ route('invitations.accept', $token) }}" class="mt-6 space-y-5" novalidate>
+            @csrf
 
-                    <div>
-                        <label for="password" class="block text-sm font-bold">{{ __('app.invite_choose_password') }}</label>
-                        <input id="password" name="password" type="password" required minlength="8"
-                               class="mt-2 min-h-12 w-full rounded-xl border border-ink/15 bg-white px-4">
-                        @error('password')<p class="mt-1 text-sm text-danger">{{ $message }}</p>@enderror
-                    </div>
+            <div>
+                <label for="email" class="field-label">{{ __('app.email') }}</label>
+                <input id="email" type="email" value="{{ $invitation->email }}" readonly autocomplete="username" class="field ltr bg-soft text-start text-muted">
+            </div>
 
-                    <div>
-                        <label for="password_confirmation" class="block text-sm font-bold">{{ __('app.invite_confirm_password') }}</label>
-                        <input id="password_confirmation" name="password_confirmation" type="password" required minlength="8"
-                               class="mt-2 min-h-12 w-full rounded-xl border border-ink/15 bg-white px-4">
-                    </div>
-                @else
-                    <p class="rounded-xl bg-cream p-4 text-sm text-ink-soft">{{ __('app.invite_existing_account') }}</p>
-                @endunless
+            @unless ($hasAccount)
+                <div>
+                    <label for="name" class="field-label">{{ __('app.your_name') }}</label>
+                    <input id="name" name="name" type="text" required maxlength="60" autocomplete="name" value="{{ old('name') }}" class="field"
+                           @error('name') aria-invalid="true" aria-describedby="name-error" @enderror>
+                    @error('name')<p id="name-error" class="field-error">{{ $message }}</p>@enderror
+                </div>
+                <div>
+                    <label for="password" class="field-label">{{ __('app.invite_choose_password') }}</label>
+                    <input id="password" name="password" type="password" required minlength="8" autocomplete="new-password" class="field ltr text-start"
+                           aria-describedby="password-help" @error('password') aria-invalid="true" @enderror>
+                    @error('password')
+                        <p id="password-help" class="field-error">{{ $message }}</p>
+                    @else
+                        <p id="password-help" class="mt-1.5 text-sm text-muted">{{ __('app.password_help') }}</p>
+                    @enderror
+                </div>
+                <div>
+                    <label for="password_confirmation" class="field-label">{{ __('app.invite_confirm_password') }}</label>
+                    <input id="password_confirmation" name="password_confirmation" type="password" required minlength="8" autocomplete="new-password" class="field ltr text-start">
+                </div>
+            @endunless
 
-                <button type="submit" class="min-h-12 w-full rounded-xl bg-brand px-6 font-bold text-ink">
-                    {{ $hasAccount ? __('app.invite_join') : __('app.invite_create_and_join') }}
-                </button>
-            </form>
-        </div>
-    </main>
+            <button type="submit" class="btn btn-primary btn-lg w-full">{{ $hasAccount ? __('app.invite_join') : __('app.invite_create_and_join') }}</button>
+        </form>
+    </div>
 </x-public-layout>

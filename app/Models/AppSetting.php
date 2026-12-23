@@ -2,8 +2,10 @@
 
 namespace App\Models;
 
+use Illuminate\Contracts\Encryption\DecryptException;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\DB;
 
 /**
  * Platform-wide settings edited from the admin panel. Secrets such as the SMTP
@@ -13,6 +15,12 @@ use Illuminate\Database\Eloquent\Model;
 class AppSetting extends Model
 {
     public const MAIL = 'mail';
+
+    /** Bank details and contact number that shops see on their subscription page. */
+    public const BILLING = 'billing';
+
+    /** The key pair that identifies this site to browser push services. */
+    public const PUSH = 'push';
 
     /**
      * @return array<string, string>
@@ -25,11 +33,41 @@ class AppSetting extends Model
     }
 
     /**
+     * What was saved, or nothing at all when it cannot be read any more. That happens after
+     * the server's APP_KEY has changed: the page then asks for the settings again instead
+     * of failing.
+     *
+     * @return array<string, mixed>
+     */
+    public static function read(string $key): array
+    {
+        try {
+            return static::query()->where('key', $key)->value('value') ?? [];
+        } catch (DecryptException) {
+            return [];
+        }
+    }
+
+    /**
+     * Replaces the saved row. An update would first compare it with the old value, which
+     * may no longer be readable.
+     *
+     * @param  array<string, mixed>  $values
+     */
+    public static function store(string $key, array $values): void
+    {
+        DB::transaction(function () use ($key, $values): void {
+            static::query()->where('key', $key)->delete();
+            static::query()->create(['key' => $key, 'value' => $values]);
+        });
+    }
+
+    /**
      * @return array<string, mixed>
      */
     public static function mail(): array
     {
-        return static::query()->where('key', self::MAIL)->value('value') ?? [];
+        return static::read(self::MAIL);
     }
 
     /**
@@ -37,6 +75,6 @@ class AppSetting extends Model
      */
     public static function storeMail(array $values): void
     {
-        static::query()->updateOrCreate(['key' => self::MAIL], ['value' => $values]);
+        static::store(self::MAIL, $values);
     }
 }

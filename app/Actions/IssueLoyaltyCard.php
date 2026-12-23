@@ -16,13 +16,18 @@ class IssueLoyaltyCard
 {
     public function __construct(private SyncWalletPasses $syncWalletPasses) {}
 
-    public function handle(LoyaltyProgram $program, string $name, string $phone): LoyaltyCard
+    public function handle(LoyaltyProgram $program, string $name, string $phone, ?string $birthday = null): LoyaltyCard
     {
-        $card = DB::transaction(function () use ($program, $name, $phone): LoyaltyCard {
+        $card = DB::transaction(function () use ($program, $name, $phone, $birthday): LoyaltyCard {
             $customer = Customer::query()->firstOrCreate(
                 ['merchant_id' => $program->merchant_id, 'phone' => BahrainPhone::normalize($phone)],
-                ['name' => $name],
+                ['name' => trim($name)],
             );
+
+            // A birthday can be added later, but the till never replaces one that is there.
+            if (filled($birthday) && $customer->birthday === null) {
+                $customer->update(['birthday' => $birthday]);
+            }
 
             return LoyaltyCard::query()->firstOrCreate(
                 ['loyalty_program_id' => $program->id, 'customer_id' => $customer->id],

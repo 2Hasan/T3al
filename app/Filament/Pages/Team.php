@@ -3,6 +3,8 @@
 namespace App\Filament\Pages;
 
 use App\Enums\MerchantRole;
+use App\Enums\PanelSection;
+use App\Filament\Concerns\InteractsWithShop;
 use App\Mail\TeamInvitation;
 use App\Models\Invitation;
 use App\Models\Merchant;
@@ -15,17 +17,21 @@ use Filament\Forms\Components\TextInput;
 use Filament\Notifications\Notification;
 use Filament\Pages\Page;
 use Filament\Support\Icons\Heroicon;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\RateLimiter;
 use Throwable;
+use UnitEnum;
 
 /**
- * Team management for the shop owner: invite staff by email, see who has access,
- * resend or cancel pending invitations, and remove a staff member.
+ * Team management for the shop owner: invite staff by email, see who has access, resend or
+ * cancel pending invitations, and remove a staff member.
  */
 class Team extends Page
 {
+    use InteractsWithShop;
+
     /** Invitations a shop can send per day, so the platform's email cannot be used for spam. */
     public const INVITES_PER_DAY = 20;
 
@@ -33,17 +39,15 @@ class Team extends Page
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedUserGroup;
 
-    protected static ?int $navigationSort = 5;
+    protected static string|UnitEnum|null $navigationGroup = PanelSection::Shop;
+
+    protected static ?int $navigationSort = 3;
 
     public static function canAccess(): bool
     {
         $shop = Filament::getTenant();
-        $user = Filament::auth()->user();
 
-        return $shop instanceof Merchant
-            && $shop->isOperational()
-            && $user instanceof User
-            && $user->isOwnerOf($shop);
+        return $shop instanceof Merchant && $shop->isOperational() && static::isOwner();
     }
 
     public static function getNavigationLabel(): string
@@ -56,64 +60,97 @@ class Team extends Page
         return __('app.team');
     }
 
+    public function getSubheading(): string
+    {
+        return __('app.team_subtitle');
+    }
+
     protected function getHeaderActions(): array
     {
-        return [
-            Action::make('invite')
-                ->label(__('app.team_invite'))
-                ->icon(Heroicon::OutlinedUserPlus)
-                ->modalHeading(__('app.team_invite_heading'))
-                ->modalSubmitActionLabel(__('app.team_send_invite'))
-                ->schema([
-                    TextInput::make('email')
-                        ->label(__('app.team_email'))
-                        ->email()
-                        ->required()
-                        ->maxLength(190),
-                ])
-                ->action(function (array $data): void {
-                    abort_unless(static::canAccess(), 403);
+        return [$this->inviteAction()];
+    }
 
-                    $this->sendInvitation(strtolower(trim($data['email'])));
-                }),
-        ];
+    public function inviteAction(): Action
+    {
+        return Action::make('invite')
+            ->label(__('app.team_invite'))
+            ->icon(Heroicon::OutlinedUserPlus)
+            ->modalHeading(__('app.team_invite_heading'))
+            ->modalDescription(__('app.team_invite_help'))
+            ->modalSubmitActionLabel(__('app.team_send_invite'))
+            ->modalWidth('md')
+            ->schema([
+                TextInput::make('email')
+                    ->label(__('app.team_email'))
+                    ->email()
+                    ->required()
+                    ->maxLength(190)
+                    ->extraInputAttributes(['dir' => 'ltr', 'autocomplete' => 'off']),
+            ])
+            ->action(function (array $data): void {
+                abort_unless(static::canAccess(), 403);
+
+                $this->sendInvitation($data['email']);
+            });
     }
 
     public function resend(int $invitationId): void
     {
         abort_unless(static::canAccess(), 403);
 
-        $invitation = $this->pendingInvitations()->whereKey($invitationId)->first();
+        $invitation = $this->pending()->find($invitationId);
 
-        if ($invitation === null) {
-            return;
+        if ($invitation !== null) {
+            $this->sendInvitation($invitation->email);
         }
+    }
 
-        $this->sendInvitation($invitation->email);
+    public function revokeAction(): Action
+    {
+        return Action::make('revoke')
+            ->label(__('app.team_revoke'))
+            ->color('danger')
+            ->link()
+            ->requiresConfirmation()
+            ->modalHeading(__('app.team_revoke_heading'))
+            ->modalDescription(fn (array $arguments): string => __('app.team_revoke_help', ['email' => $this->pending()->find($arguments['invitation'])?->email ?? '']))
+            ->modalSubmitActionLabel(__('app.team_revoke'))
+            ->action(fn (array $arguments) => $this->revoke((int) $arguments['invitation']));
     }
 
     public function revoke(int $invitationId): void
     {
         abort_unless(static::canAccess(), 403);
 
-        $this->pendingInvitations()->whereKey($invitationId)->delete();
+        if ($this->pending()->whereKey($invitationId)->delete() > 0) {
+            Notification::make()->title(__('app.team_invite_revoked'))->success()->send();
+        }
+    }
 
-        Notification::make()->title(__('app.team_invite_revoked'))->success()->send();
+    public function removeAction(): Action
+    {
+        return Action::make('remove')
+            ->label(__('app.team_remove'))
+            ->color('danger')
+            ->link()
+            ->requiresConfirmation()
+            ->modalHeading(fn (array $arguments): string => __('app.team_remove_heading', [
+                'name' => static::shop()->users()->find($arguments['member'])?->name ?? '',
+            ]))
+            ->modalDescription(__('app.team_remove_help'))
+            ->modalSubmitActionLabel(__('app.team_remove'))
+            ->action(fn (array $arguments) => $this->removeMember((int) $arguments['member']));
     }
 
     public function removeMember(int $userId): void
     {
         abort_unless(static::canAccess(), 403);
 
-        $shop = $this->shop();
+        $shop = static::shop();
         $member = $shop->users()->whereKey($userId)->first();
 
-        if ($member === null || $member->is(Filament::auth()->user())) {
-            return;
-        }
-
         // Owners are not removed here. Only staff can be taken off the team.
-        if ($shop->roleOf($member) === MerchantRole::Owner) {
+        if ($member === null || $member->is(static::staff()) || $shop->roleOf($member) === MerchantRole::Owner) {
             return;
         }
 
@@ -123,19 +160,17 @@ class Team extends Page
     }
 
     /**
-     * @return array<int, array{id: int, name: string, email: string, role: string, is_me: bool}>
+     * @return array<int, array{id: int, name: string, email: string, role: string, is_me: bool, can_remove: bool}>
      */
     public function members(): array
     {
-        $me = Filament::auth()->user();
-
-        return $this->shop()->users()->orderByPivot('role')->get()
+        return static::shop()->users()->orderByPivot('role')->get()
             ->map(fn (User $user): array => [
                 'id' => $user->id,
                 'name' => $user->name,
                 'email' => $user->email,
                 'role' => MerchantRole::from($user->pivot->role)->label(),
-                'is_me' => $user->is($me),
+                'is_me' => $user->is(static::staff()),
                 'can_remove' => $user->pivot->role === MerchantRole::Staff->value,
             ])
             ->all();
@@ -144,28 +179,25 @@ class Team extends Page
     /**
      * @return Collection<int, Invitation>
      */
-    public function pendingInvitations()
+    public function pendingInvitations(): Collection
+    {
+        return $this->pending()->latest('id')->get();
+    }
+
+    /**
+     * @return Builder<Invitation>
+     */
+    protected function pending(): Builder
     {
         return Invitation::query()
-            ->where('merchant_id', $this->shop()->id)
+            ->where('merchant_id', static::shop()->id)
             ->whereNull('accepted_at')
-            ->where('expires_at', '>', now())
-            ->latest('id')
-            ->get();
+            ->where('expires_at', '>', now());
     }
 
     protected function sendInvitation(string $email): void
     {
-        $shop = $this->shop();
-        $limitKey = 'team-invites:'.$shop->id;
-
-        if (RateLimiter::tooManyAttempts($limitKey, self::INVITES_PER_DAY)) {
-            Notification::make()->title(__('app.team_invite_limit'))->warning()->send();
-
-            return;
-        }
-
-        RateLimiter::hit($limitKey, 86400);
+        $shop = static::shop();
 
         if (! MailSettings::isConfigured()) {
             Notification::make()
@@ -183,11 +215,21 @@ class Team extends Page
             return;
         }
 
-        $token = Invitation::issue($shop, $email, MerchantRole::Staff, Filament::auth()->user());
+        $limitKey = 'team-invites:'.$shop->id;
+
+        if (RateLimiter::tooManyAttempts($limitKey, self::INVITES_PER_DAY)) {
+            Notification::make()->title(__('app.team_invite_limit', ['max' => self::INVITES_PER_DAY]))->warning()->send();
+
+            return;
+        }
+
+        RateLimiter::hit($limitKey, 86400);
+
+        $token = Invitation::issue($shop, $email, MerchantRole::Staff, static::staff());
         $invitation = Invitation::findByToken($token);
 
         try {
-            Mail::to($email)->send(new TeamInvitation($invitation, url('/invite/'.$token)));
+            Mail::to($email)->send(new TeamInvitation($invitation, route('invitations.show', $token)));
 
             Notification::make()->title(__('app.team_invite_sent', ['email' => $email]))->success()->send();
         } catch (Throwable $e) {
@@ -199,11 +241,5 @@ class Team extends Page
 
             report($e);
         }
-    }
-
-    protected function shop(): Merchant
-    {
-        /** @var Merchant */
-        return Filament::getTenant();
     }
 }

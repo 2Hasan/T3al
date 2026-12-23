@@ -4,31 +4,41 @@ namespace App\Filament\Admin\Resources\Merchants;
 
 use App\Actions\RecordPayment;
 use App\Enums\MerchantStatus;
+use App\Enums\PanelSection;
 use App\Filament\Admin\Resources\Merchants\Pages\ListMerchants;
 use App\Filament\Admin\Resources\Merchants\Pages\ViewMerchant;
 use App\Filament\Admin\Resources\Merchants\RelationManagers\PaymentsRelationManager;
 use App\Models\Merchant;
+use App\Models\Plan;
+use App\Models\User;
+use App\Support\EmptyTable;
+use App\Support\Money;
 use BackedEnum;
 use Carbon\Carbon;
 use Filament\Actions\Action;
 use Filament\Actions\ActionGroup;
 use Filament\Actions\EditAction;
-use Filament\Actions\ViewAction;
-use Filament\Forms\Components\DateTimePicker;
+use Filament\Facades\Filament;
+use Filament\Forms\Components\DatePicker;
+use Filament\Forms\Components\Radio;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
-use Filament\Infolists\Components\TextEntry;
 use Filament\Notifications\Notification;
 use Filament\Resources\Resource;
-use Filament\Schemas\Components\Group;
-use Filament\Schemas\Components\Section;
+use Filament\Schemas\Components\Utilities\Get;
+use Filament\Schemas\Components\Utilities\Set;
+use Filament\Schemas\Components\View;
 use Filament\Schemas\Schema;
+use Filament\Support\Enums\GridDirection;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\TextColumn;
+use Filament\Tables\Columns\ViewColumn;
 use Filament\Tables\Filters\Filter;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
+use Livewire\Component;
+use UnitEnum;
 
 /**
  * Every shop on the platform: plan, billing period and the actions staff need.
@@ -39,7 +49,11 @@ class MerchantResource extends Resource
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedBuildingStorefront;
 
-    protected static ?int $navigationSort = 2;
+    protected static string|UnitEnum|null $navigationGroup = PanelSection::Platform;
+
+    protected static ?int $navigationSort = 1;
+
+    protected static ?string $recordTitleAttribute = 'name';
 
     public static function getNavigationLabel(): string
     {
@@ -58,9 +72,9 @@ class MerchantResource extends Resource
 
     public static function getNavigationBadge(): ?string
     {
-        $expiring = Merchant::query()->endingWithin(7)->count();
+        $endingSoon = Merchant::query()->endingWithin(Merchant::ENDING_SOON_DAYS)->count();
 
-        return $expiring > 0 ? (string) $expiring : null;
+        return $endingSoon > 0 ? (string) $endingSoon : null;
     }
 
     public static function getNavigationBadgeColor(): string
@@ -80,119 +94,96 @@ class MerchantResource extends Resource
 
     public static function form(Schema $schema): Schema
     {
-        return $schema->components([
-            TextInput::make('name')->label(__('app.shop_name'))->required()->maxLength(60),
+        return $schema->columns(['default' => 1, 'sm' => 2])->components([
+            TextInput::make('name')
+                ->label(__('app.shop_name'))
+                ->required()
+                ->maxLength(60)
+                ->columnSpanFull(),
             Select::make('plan_id')
                 ->label(__('app.plan'))
                 ->relationship('plan', 'name')
-                ->placeholder(__('app.no_plan')),
+                ->getOptionLabelFromRecordUsing(fn (Plan $record): string => $record->label())
+                ->placeholder(__('app.no_plan'))
+                ->helperText(__('app.shop_plan_help')),
             Select::make('status')
                 ->label(__('app.status'))
                 ->options(self::statusOptions())
+                ->selectablePlaceholder(false)
+                ->required()
+                ->live(),
+            self::lastDayField('trial_ends_at')
+                ->label(__('app.trial_ends_at'))
+                ->visible(fn (Get $get): bool => self::statusFrom($get('status')) === MerchantStatus::Trial)
                 ->required(),
-            DateTimePicker::make('trial_ends_at')->label(__('app.trial_ends_at')),
-            DateTimePicker::make('paid_until')->label(__('app.paid_until')),
+            self::lastDayField('paid_until')
+                ->label(__('app.paid_until'))
+                ->helperText(__('app.paid_until_help'))
+                ->visible(fn (Get $get): bool => self::statusFrom($get('status')) === MerchantStatus::Active),
         ]);
+    }
+
+    /**
+     * The last day of a shop's period. It is shown and chosen in the shop's own time, where
+     * the day starts before it does on the server.
+     */
+    protected static function lastDayField(string $name): DatePicker
+    {
+        return DatePicker::make($name)
+            ->native()
+            ->formatStateUsing(fn (?Merchant $record): ?string => $record?->getAttribute($name)?->copy()->setTimezone($record->timezone)->toDateString())
+            ->dehydrateStateUsing(fn (?string $state, Merchant $record): ?Carbon => blank($state) ? null : self::endOfDay($state, $record));
+    }
+
+    protected static function endOfDay(string $date, Merchant $shop): Carbon
+    {
+        return Carbon::parse($date, $shop->timezone)->endOfDay()->utc();
     }
 
     public static function infolist(Schema $schema): Schema
     {
-        return $schema->columns(['default' => 1, 'lg' => 2])->components([
-            Group::make([
-                Section::make(__('app.section_shop'))
-                    ->extraAttributes(['class' => 'h-full'])
-                    ->columns(2)
-                    ->schema([
-                        TextEntry::make('name')->label(__('app.shop_name')),
-                        TextEntry::make('slug')->label(__('app.slug'))->copyable(),
-                        TextEntry::make('owners')
-                            ->label(__('app.owners'))
-                            ->state(fn (Merchant $record): string => $record->users()->wherePivot('role', 'owner')->pluck('name')->join(', ') ?: '—'),
-                        TextEntry::make('created_at')->label(__('app.joined'))->date(),
-                    ]),
-                Section::make(__('app.section_activity'))
-                    ->columns(3)
-                    ->columnSpanFull()
-                    ->schema([
-                        TextEntry::make('customers_count')
-                            ->label(__('app.customers'))
-                            ->state(fn (Merchant $record): int => $record->customers()->count()),
-                        TextEntry::make('stamps_30')
-                            ->label(__('app.stamps_last_30'))
-                            ->state(fn (Merchant $record): int => (int) $record->cardActivities()
-                                ->where('created_at', '>=', now()->subDays(30))
-                                ->sum('quantity')),
-                        TextEntry::make('last_activity')
-                            ->label(__('app.last_activity'))
-                            ->state(fn (Merchant $record): ?Carbon => $record->cardActivities()->latest('created_at')->value('created_at'))
-                            ->since()
-                            ->placeholder('—'),
-                    ]),
-            ]),
-            Section::make(__('app.section_billing'))
-                ->extraAttributes(['class' => 'h-full'])
-                ->columns(2)
-                ->schema([
-                    TextEntry::make('plan.name')->label(__('app.plan'))->placeholder(__('app.no_plan')),
-                    TextEntry::make('plan.price_per_branch')
-                        ->label(__('app.price_per_branch'))
-                        ->formatStateUsing(fn (?string $state): string => $state ? number_format((float) $state, 3).' BHD' : '—'),
-                    TextEntry::make('branches_count')
-                        ->label(__('app.branches'))
-                        ->state(fn (Merchant $record): int => $record->branches()->count()),
-                    TextEntry::make('monthly_amount')
-                        ->label(__('app.monthly_amount'))
-                        ->state(fn (Merchant $record): string => $record->monthlyAmount().' BHD'),
-                    TextEntry::make('status')
-                        ->label(__('app.status'))
-                        ->badge()
-                        ->formatStateUsing(fn (MerchantStatus $state): string => $state->label()),
-                    TextEntry::make('period_end')
-                        ->label(__('app.period_ends'))
-                        ->state(fn (Merchant $record): ?Carbon => $record->periodEndsAt())
-                        ->date()
-                        ->placeholder('—'),
-                ]),
+        return $schema->columns(1)->components([
+            View::make('filament.admin.shop-overview'),
         ]);
     }
 
     public static function table(Table $table): Table
     {
-        return $table
-            ->modifyQueryUsing(fn (Builder $query) => $query->with('plan')->withCount('branches')->latest('id'))
+        return EmptyTable::describe($table, Heroicon::OutlinedBuildingStorefront, __('app.no_shops'), __('app.no_shops_help'))
+            ->modifyQueryUsing(fn (Builder $query) => $query->with(['plan', 'owners'])->withCount('branches'))
             ->defaultSort('id', 'desc')
             ->recordUrl(fn (Merchant $record): string => self::getUrl('view', ['record' => $record]))
+            ->searchPlaceholder(__('app.search_shops'))
+            ->stackedOnMobile()
             ->columns([
-                TextColumn::make('name')
+                ViewColumn::make('name')
                     ->label(__('app.shop_name'))
-                    ->searchable()
-                    ->description(fn (Merchant $record): string => $record->slug),
-                TextColumn::make('plan.name')
+                    ->view('filament.tables.shop')
+                    ->searchable(query: fn (Builder $query, string $search): Builder => $query->where(fn (Builder $match) => $match
+                        ->whereLike('name', '%'.$search.'%')
+                        ->orWhereHas('owners', fn (Builder $owner) => $owner
+                            ->whereLike('users.name', '%'.$search.'%')
+                            ->orWhereLike('users.email', '%'.$search.'%'))))
+                    ->extraCellAttributes(['class' => 'phone-lead']),
+                TextColumn::make('plan')
                     ->label(__('app.plan'))
-                    ->badge()
-                    ->color('gray')
-                    ->placeholder(__('app.no_plan'))
-                    ->visibleFrom('md'),
-                TextColumn::make('branches_count')->label(__('app.branches'))->alignCenter()->visibleFrom('md'),
+                    ->state(fn (Merchant $record): ?string => $record->plan?->label())
+                    ->placeholder(__('app.no_plan')),
                 TextColumn::make('monthly_amount')
                     ->label(__('app.monthly_amount'))
-                    ->state(fn (Merchant $record): string => $record->monthlyAmount($record->branches_count).' BHD'),
+                    ->state(fn (Merchant $record): string => Money::format($record->monthlyAmount($record->branches_count)))
+                    ->description(fn (Merchant $record): string => trans_choice('app.branches_count', $record->branches_count, ['count' => $record->branches_count])),
                 TextColumn::make('status')
                     ->label(__('app.status'))
                     ->badge()
                     ->formatStateUsing(fn (MerchantStatus $state): string => $state->label())
-                    ->color(fn (MerchantStatus $state): string => match ($state) {
-                        MerchantStatus::Active => 'success',
-                        MerchantStatus::Trial => 'warning',
-                        MerchantStatus::Suspended => 'danger',
-                    }),
+                    ->color(fn (MerchantStatus $state): string => self::statusColor($state))
+                    ->extraCellAttributes(['class' => 'phone-end']),
                 TextColumn::make('period_end')
                     ->label(__('app.period_ends'))
-                    ->state(fn (Merchant $record): ?Carbon => $record->periodEndsAt())
-                    ->date()
-                    ->placeholder('—')
-                    ->description(fn (Merchant $record): ?string => self::daysLabel($record))
-                    ->visibleFrom('md'),
+                    ->state(fn (Merchant $record): ?string => $record->periodEndLabel())
+                    ->placeholder(__('app.no_end'))
+                    ->description(fn (Merchant $record): ?string => self::daysLabel($record)),
             ])
             ->filters([
                 SelectFilter::make('status')
@@ -200,22 +191,21 @@ class MerchantResource extends Resource
                     ->options(self::statusOptions()),
                 SelectFilter::make('plan')
                     ->label(__('app.plan'))
-                    ->relationship('plan', 'name'),
+                    ->relationship('plan', 'name')
+                    ->getOptionLabelFromRecordUsing(fn (Plan $record): string => $record->label()),
                 Filter::make('ending_soon')
                     ->label(__('app.ending_soon'))
-                    ->query(fn (Builder $query) => $query->endingWithin(7)),
+                    ->query(fn (Builder $query) => $query->endingWithin(Merchant::ENDING_SOON_DAYS)),
             ])
             ->recordActions([
-                ViewAction::make(),
+                self::recordPaymentAction()->link(),
                 ActionGroup::make([
-                    self::recordPaymentAction(),
                     self::extendTrialAction(),
-                    self::suspendAction(),
                     self::activateAction(),
-                    EditAction::make(),
-                ])->icon(Heroicon::OutlinedEllipsisVertical),
-            ])
-            ->toolbarActions([]);
+                    EditAction::make()->modalWidth('lg')->after(fn (Component $livewire) => self::announceChange($livewire)),
+                    self::suspendAction(),
+                ])->icon(Heroicon::OutlinedEllipsisVertical)->tooltip(__('app.more')),
+            ]);
     }
 
     public static function getRelations(): array
@@ -241,62 +231,135 @@ class MerchantResource extends Resource
             ->all();
     }
 
+    public static function statusColor(MerchantStatus $status): string
+    {
+        return match ($status) {
+            MerchantStatus::Active => 'success',
+            MerchantStatus::Trial => 'info',
+            MerchantStatus::Suspended => 'danger',
+        };
+    }
+
+    protected static function statusFrom(mixed $state): ?MerchantStatus
+    {
+        return $state instanceof MerchantStatus ? $state : MerchantStatus::tryFrom((string) $state);
+    }
+
     public static function daysLabel(Merchant $record): ?string
     {
         $days = $record->daysLeft();
 
-        if ($days === null) {
-            return null;
-        }
-
-        return $days >= 0
-            ? __('app.days_left', ['count' => $days])
-            : __('app.expired_days_ago', ['count' => abs($days)]);
+        return match (true) {
+            $days === null => null,
+            $days >= 0 => trans_choice('app.days_left', $days, ['count' => $days]),
+            default => trans_choice('app.expired_days_ago', abs($days), ['count' => abs($days)]),
+        };
     }
 
+    /**
+     * Records a bank transfer. The amount follows the number of months until the admin
+     * types another one. A page that is not about one shop asks for the shop first.
+     */
     public static function recordPaymentAction(): Action
     {
         return Action::make('recordPayment')
             ->label(__('app.record_payment'))
             ->icon(Heroicon::OutlinedBanknotes)
+            ->modalHeading(fn (?Merchant $record): string => $record === null ? __('app.record_payment') : __('app.record_payment_for', ['shop' => $record->name]))
+            ->modalSubmitActionLabel(__('app.record_payment'))
+            ->modalWidth('lg')
             ->schema([
-                Select::make('months')
+                Select::make('merchant_id')
+                    ->label(__('app.shop'))
+                    ->options(fn (): array => self::shopOptions())
+                    ->searchable()
+                    ->required()
+                    ->live()
+                    ->afterStateUpdated(self::fillAmount(...))
+                    ->visible(fn (?Merchant $record): bool => $record === null),
+                Radio::make('months')
                     ->label(__('app.months'))
-                    ->options([1 => '1', 3 => '3', 6 => '6', 12 => '12'])
+                    ->options(collect([1, 3, 6, 12])->mapWithKeys(fn (int $months): array => [$months => trans_choice('app.months_count', $months, ['count' => $months])])->all())
                     ->default(1)
-                    ->required(),
+                    ->columns(['default' => 2, 'sm' => 4])
+                    ->gridDirection(GridDirection::Row)
+                    ->required()
+                    ->live()
+                    ->afterStateUpdated(self::fillAmount(...)),
                 TextInput::make('amount')
                     ->label(__('app.amount'))
                     ->helperText(__('app.amount_help'))
                     ->numeric()
+                    ->minValue(0)
+                    ->maxValue(999999)
                     ->step('0.001')
-                    ->suffix('BHD')
+                    ->suffix(__('app.currency'))
                     ->required(),
-                DateTimePicker::make('paid_on')
+                DatePicker::make('paid_on')
                     ->label(__('app.paid_on'))
-                    ->default(now())
+                    ->native()
+                    ->maxDate(now()->addDay())
                     ->required(),
                 TextInput::make('reference')->label(__('app.reference'))->maxLength(80),
                 TextInput::make('note')->label(__('app.note'))->maxLength(255),
             ])
-            ->fillForm(fn (Merchant $record): array => ['amount' => $record->monthlyAmount()])
-            ->action(function (Merchant $record, array $data): void {
-                app(RecordPayment::class)->handle(
-                    merchant: $record,
+            ->fillForm(fn (?Merchant $record): array => [
+                'months' => 1,
+                'amount' => $record?->monthlyAmount(),
+                'paid_on' => now(config('t3al.timezone'))->toDateString(),
+            ])
+            ->action(function (?Merchant $record, array $data, RecordPayment $recordPayment, Component $livewire): void {
+                /** @var User $admin */
+                $admin = Filament::auth()->user();
+                $shop = $record ?? Merchant::query()->findOrFail($data['merchant_id']);
+
+                $recordPayment->handle(
+                    merchant: $shop,
                     months: (int) $data['months'],
                     amount: (string) $data['amount'],
                     paidOn: Carbon::parse($data['paid_on']),
                     reference: $data['reference'] ?? null,
                     note: $data['note'] ?? null,
-                    recordedBy: auth()->user(),
+                    recordedBy: $admin,
                 );
 
                 Notification::make()
-                    ->title(__('app.payment_recorded', ['shop' => $record->name]))
-                    ->body(__('app.paid_until_now', ['date' => $record->refresh()->paid_until?->format('Y-m-d')]))
+                    ->title(__('app.payment_recorded', ['shop' => $shop->name]))
+                    ->body(__('app.paid_until_now', ['date' => $shop->refresh()->periodEndLabel()]))
                     ->success()
                     ->send();
+
+                self::announceChange($livewire);
             });
+    }
+
+    /**
+     * A shop's payments and the number of shops ending soon are drawn by components of their
+     * own, which would keep showing the old state until the next page load.
+     */
+    public static function announceChange(Component $livewire): void
+    {
+        $livewire->dispatch('shop-changed');
+        $livewire->dispatch('refresh-sidebar');
+    }
+
+    protected static function fillAmount(Get $get, Set $set, ?Merchant $record): void
+    {
+        $shop = $record ?? Merchant::query()->find($get('merchant_id'));
+
+        $set('amount', $shop === null ? null : number_format((float) $shop->monthlyAmount() * max(1, (int) $get('months')), 3, '.', ''));
+    }
+
+    /**
+     * Two shops may have the same name, so the owner's name stands beside it.
+     *
+     * @return array<int, string>
+     */
+    protected static function shopOptions(): array
+    {
+        return Merchant::query()->with('owners')->orderBy('name')->get()
+            ->mapWithKeys(fn (Merchant $shop): array => [$shop->id => collect([$shop->name, $shop->owners->first()?->name])->filter()->implode(' - ')])
+            ->all();
     }
 
     public static function extendTrialAction(): Action
@@ -304,18 +367,39 @@ class MerchantResource extends Resource
         return Action::make('extendTrial')
             ->label(__('app.extend_trial'))
             ->icon(Heroicon::OutlinedClock)
+            ->color('gray')
+            // A shop that has paid is past its trial; extending it would change nothing.
+            ->visible(fn (Merchant $record): bool => $record->status === MerchantStatus::Trial
+                || ($record->status === MerchantStatus::Suspended && $record->paid_until === null))
+            ->modalHeading(__('app.extend_trial'))
+            ->modalDescription(__('app.extend_trial_help'))
+            ->modalSubmitActionLabel(__('app.extend_trial'))
+            ->modalWidth('md')
             ->schema([
-                TextInput::make('days')->label(__('app.days'))->numeric()->default(14)->minValue(1)->maxValue(90)->required(),
+                TextInput::make('days')
+                    ->label(__('app.days'))
+                    ->numeric()
+                    ->integer()
+                    ->default(14)
+                    ->minValue(1)
+                    ->maxValue(90)
+                    ->required(),
             ])
-            ->action(function (Merchant $record, array $data): void {
-                $start = $record->trial_ends_at && $record->trial_ends_at->isFuture() ? $record->trial_ends_at : now();
+            ->action(function (Merchant $record, array $data, Component $livewire): void {
+                $start = $record->trial_ends_at?->isFuture() ? $record->trial_ends_at : now();
 
                 $record->update([
                     'trial_ends_at' => $start->copy()->addDays((int) $data['days']),
-                    'status' => $record->status === MerchantStatus::Suspended ? MerchantStatus::Trial : $record->status,
+                    'status' => MerchantStatus::Trial,
                 ]);
 
-                Notification::make()->title(__('app.trial_extended', ['shop' => $record->name]))->success()->send();
+                Notification::make()
+                    ->title(__('app.trial_extended', ['shop' => $record->name]))
+                    ->body(self::daysLabel($record))
+                    ->success()
+                    ->send();
+
+                self::announceChange($livewire);
             });
     }
 
@@ -326,23 +410,55 @@ class MerchantResource extends Resource
             ->icon(Heroicon::OutlinedPauseCircle)
             ->color('danger')
             ->requiresConfirmation()
+            ->modalHeading(fn (Merchant $record): string => __('app.suspend_heading', ['shop' => $record->name]))
+            ->modalDescription(__('app.suspend_help'))
+            ->modalSubmitActionLabel(__('app.suspend'))
             ->visible(fn (Merchant $record): bool => $record->status !== MerchantStatus::Suspended)
-            ->action(function (Merchant $record): void {
+            ->action(function (Merchant $record, Component $livewire): void {
                 $record->update(['status' => MerchantStatus::Suspended]);
-                Notification::make()->title(__('app.shop_suspended', ['shop' => $record->name]))->warning()->send();
+
+                Notification::make()->title(__('app.shop_suspended', ['shop' => $record->name]))->success()->send();
+
+                self::announceChange($livewire);
             });
     }
 
+    /**
+     * Opens a suspended shop again until a chosen day. Without a day, a shop whose period
+     * has ended would stop again the same night.
+     */
     public static function activateAction(): Action
     {
         return Action::make('activate')
             ->label(__('app.activate'))
             ->icon(Heroicon::OutlinedPlayCircle)
-            ->color('success')
+            ->color('gray')
             ->visible(fn (Merchant $record): bool => $record->status === MerchantStatus::Suspended)
-            ->action(function (Merchant $record): void {
-                $record->update(['status' => MerchantStatus::Active]);
+            ->modalHeading(fn (Merchant $record): string => __('app.activate_heading', ['shop' => $record->name]))
+            ->modalDescription(__('app.activate_help'))
+            ->modalSubmitActionLabel(__('app.activate'))
+            ->modalWidth('md')
+            ->schema([
+                DatePicker::make('paid_until')
+                    ->label(__('app.active_until'))
+                    ->native()
+                    ->required()
+                    ->after('today'),
+            ])
+            ->fillForm(fn (Merchant $record): array => [
+                'paid_until' => ($record->paid_until?->isFuture() ? $record->paid_until->copy() : now()->addMonthNoOverflow())
+                    ->setTimezone($record->timezone)
+                    ->toDateString(),
+            ])
+            ->action(function (Merchant $record, array $data, Component $livewire): void {
+                $record->update([
+                    'status' => MerchantStatus::Active,
+                    'paid_until' => self::endOfDay($data['paid_until'], $record),
+                ]);
+
                 Notification::make()->title(__('app.shop_activated', ['shop' => $record->name]))->success()->send();
+
+                self::announceChange($livewire);
             });
     }
 }

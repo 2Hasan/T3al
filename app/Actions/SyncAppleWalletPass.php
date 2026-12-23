@@ -5,6 +5,7 @@ namespace App\Actions;
 use App\Models\LoyaltyCard;
 use Spatie\LaravelMobilePass\Builders\Apple\StoreCardPassBuilder;
 use Spatie\LaravelMobilePass\Enums\BarcodeType;
+use Spatie\LaravelMobilePass\Enums\Platform;
 use Spatie\LaravelMobilePass\Models\MobilePass;
 
 /**
@@ -17,7 +18,7 @@ class SyncAppleWalletPass
     {
         $card->loadMissing('loyaltyProgram.merchant', 'customer');
 
-        $existingPass = $card->firstApplePass();
+        $existingPass = $card->walletPass(Platform::Apple);
 
         if ($existingPass === null) {
             $pass = $this->build($card)->save();

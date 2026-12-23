@@ -2,175 +2,319 @@
 
 namespace App\Filament\Resources\Orders\Pages;
 
+use App\Actions\MarkOrderReady;
+use App\Actions\PlaceOrder;
 use App\Enums\OrderStatus;
+use App\Filament\Concerns\InteractsWithShop;
 use App\Filament\Resources\Orders\OrderResource;
 use App\Models\Merchant;
 use App\Models\Order;
+use App\Support\BahrainPhone;
+use App\Support\CardFinder;
+use App\Support\Digits;
+use App\Support\SupportContact;
 use Filament\Actions\Action;
-use Filament\Facades\Filament;
-use Filament\Forms\Components\TextInput;
 use Filament\Notifications\Notification;
-use Filament\Resources\Pages\ManageRecords;
+use Filament\Resources\Pages\Page;
 use Filament\Support\Icons\Heroicon;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Validator;
 use Livewire\Attributes\Computed;
+use Livewire\Attributes\Locked;
 
-class ManageOrders extends ManageRecords
+/**
+ * The orders board: being prepared, ready to collect, and collected today.
+ */
+class ManageOrders extends Page
 {
+    use InteractsWithShop;
+
+    /** An order in preparation for longer than this is shown as late. */
+    public const LATE_AFTER_MINUTES = 25;
+
+    /** A lane draws this many orders. The number above it always counts them all. */
+    private const MAX_PER_LANE = 60;
+
+    private const MAX_COLLECTED = 20;
+
     protected static string $resource = OrderResource::class;
 
-    protected string $view = 'filament.resources.orders.lanes';
+    protected string $view = 'filament.resources.orders.board';
 
-    /**
-     * Orders still being made, then ready for pickup, then collected today.
-     *
-     * @return array{preparing: Collection<int, Order>, ready: Collection<int, Order>, collected: Collection<int, Order>}
-     */
-    #[Computed]
-    public function lanes(): array
-    {
-        /** @var Merchant $shop */
-        $shop = Filament::getTenant();
-        $startOfToday = now($shop->timezone)->startOfDay()->utc();
-
-        $open = Order::query()
-            ->where('merchant_id', $shop->id)
-            ->with('loyaltyCard.customer')
-            ->whereIn('status', [OrderStatus::Preparing, OrderStatus::Ready])
-            ->oldest('id')
-            ->get();
-
-        return [
-            'preparing' => $open->where('status', OrderStatus::Preparing)->values(),
-            'ready' => $open->where('status', OrderStatus::Ready)->values(),
-            'collected' => Order::query()
-                ->where('merchant_id', $shop->id)
-                ->with('loyaltyCard.customer')
-                ->where('status', OrderStatus::Collected)
-                ->where('collected_at', '>=', $startOfToday)
-                ->latest('collected_at')
-                ->limit(20)
-                ->get(),
-        ];
-    }
-
-    /** Public state for the inline "new order" form on the page. */
     public string $orderNumber = '';
 
     public string $orderLookup = '';
 
     public string $orderNote = '';
 
-    public function submitOrder(): void
-    {
-        $this->placeOrder([
-            'number' => $this->orderNumber,
-            'lookup' => $this->orderLookup,
-            'note' => $this->orderNote,
-        ]);
+    /** Whether the lanes also show the open orders that did not move for hours. */
+    public bool $showOldOrders = false;
 
-        $this->reset('orderNumber', 'orderLookup', 'orderNote');
-        unset($this->lanes);
+    /** Open orders when the board was last read, to notice when the number in the menu is old. */
+    #[Locked]
+    public int $openOrders = 0;
+
+    public function mount(): void
+    {
+        $this->openOrders = $this->countOpenOrders();
     }
 
-    /**
-     * Creates an order for the card found by code or phone. Used by the inline
-     * form and by the header action.
-     *
-     * @param  array{number: mixed, lookup: mixed, note?: mixed}  $data
-     */
-    public function placeOrder(array $data): void
+    public function getTitle(): string
     {
-        abort_unless(OrderResource::canAccess(), 403);
-
-        Validator::make($data, [
-            'number' => ['required', 'integer', 'min:1', 'max:9999'],
-            'lookup' => ['required', 'string', 'max:20'],
-            'note' => ['nullable', 'string', 'max:200'],
-        ])->validate();
-
-        /** @var Merchant $shop */
-        $shop = Filament::getTenant();
-        $number = (int) $data['number'];
-
-        $card = OrderResource::findCard($shop, (string) $data['lookup']);
-
-        if ($card === null) {
-            Notification::make()->title(__('app.card_not_found'))->danger()->send();
-
-            return;
-        }
-
-        DB::transaction(function () use ($shop, $card, $data, $number): void {
-            // Lock the shop row so concurrent orders take turns.
-            Merchant::query()->whereKey($shop->id)->lockForUpdate()->first();
-
-            Order::create([
-                'merchant_id' => $shop->id,
-                'loyalty_card_id' => $card->id,
-                'created_by' => Filament::auth()->id(),
-                'number' => $number,
-                'note' => filled($data['note'] ?? null) ? (string) $data['note'] : null,
-                'status' => OrderStatus::Preparing,
-            ]);
-        });
-
-        Notification::make()->title(__('app.order_created'))->success()->send();
+        return __('app.orders');
     }
 
-    public function markReady(int $orderId): void
+    public function getSubheading(): string
     {
-        abort_unless(OrderResource::canAccess(), 403);
-
-        $this->orderFor($orderId)->markReady();
-        unset($this->lanes);
-    }
-
-    public function markCollected(int $orderId): void
-    {
-        abort_unless(OrderResource::canAccess(), 403);
-
-        $this->orderFor($orderId)->markCollected();
-        unset($this->lanes);
-    }
-
-    protected function orderFor(int $orderId): Order
-    {
-        /** @var Merchant $shop */
-        $shop = Filament::getTenant();
-
-        return Order::query()->where('merchant_id', $shop->id)->findOrFail($orderId);
+        return __('app.orders_subtitle');
     }
 
     protected function getHeaderActions(): array
     {
         return [
-            Action::make('newOrder')
-                ->label(__('app.order_new'))
-                ->icon(Heroicon::OutlinedPlus)
-                ->modalHeading(__('app.order_new_heading'))
-                ->modalSubmitActionLabel(__('app.order_save'))
-                ->schema([
-                    TextInput::make('number')
-                        ->label(__('app.order_number'))
-                        ->helperText(__('app.order_number_help'))
-                        ->numeric()
-                        ->integer()
-                        ->minValue(1)
-                        ->maxValue(9999)
-                        ->required(),
-                    TextInput::make('lookup')
-                        ->label(__('app.order_lookup'))
-                        ->helperText(__('app.order_lookup_help'))
-                        ->required()
-                        ->maxLength(20),
-                    TextInput::make('note')
-                        ->label(__('app.order_note'))
-                        ->maxLength(200),
-                ])
-                ->action(fn (array $data) => $this->placeOrder($data)),
+            Action::make('display')
+                ->label(__('app.order_display'))
+                ->icon(Heroicon::OutlinedTv)
+                ->color('gray')
+                ->url(fn (): string => static::shop()->displayUrl(), shouldOpenInNewTab: true),
         ];
+    }
+
+    /**
+     * @return array{preparing: Collection<int, Order>, ready: Collection<int, Order>, collected: Collection<int, Order>}
+     */
+    #[Computed]
+    public function lanes(): array
+    {
+        $newest = fn (OrderStatus $status, string $column, int $limit = self::MAX_PER_LANE): Collection => $this->lane($status)
+            ->with(['loyaltyCard' => fn ($card) => $card->with('customer')->withCount('pushSubscriptions')])
+            ->latest($column)
+            ->limit($limit)
+            ->get();
+
+        return [
+            // The order that waited longest is prepared first.
+            'preparing' => $newest(OrderStatus::Preparing, 'id')->reverse()->values(),
+            'ready' => $newest(OrderStatus::Ready, 'ready_at'),
+            'collected' => $newest(OrderStatus::Collected, 'collected_at', self::MAX_COLLECTED),
+        ];
+    }
+
+    /**
+     * How many orders each lane holds. A long lane draws only its newest ones.
+     *
+     * @return array{preparing: int, ready: int, collected: int}
+     */
+    #[Computed]
+    public function laneCounts(): array
+    {
+        return [
+            'preparing' => $this->lane(OrderStatus::Preparing)->count(),
+            'ready' => $this->lane(OrderStatus::Ready)->count(),
+            'collected' => $this->lane(OrderStatus::Collected)->count(),
+        ];
+    }
+
+    /**
+     * Orders that nobody closed for hours, mostly from the day before.
+     */
+    #[Computed]
+    public function oldOrders(): int
+    {
+        return static::shop()->orders()->forgotten()->count();
+    }
+
+    /**
+     * @return HasMany<Order, Merchant>
+     */
+    protected function lane(OrderStatus $status): HasMany
+    {
+        $orders = static::shop()->orders()->where('status', $status);
+
+        if ($status === OrderStatus::Collected) {
+            return $orders->where('collected_at', '>=', now(static::shop()->timezone)->startOfDay()->utc());
+        }
+
+        return $this->showOldOrders ? $orders : $orders->current();
+    }
+
+    /**
+     * What was typed stays in the form until the order is saved.
+     */
+    public function submitOrder(PlaceOrder $placeOrder): void
+    {
+        abort_unless(OrderResource::canAccess(), 403);
+
+        $this->orderNumber = Digits::latin($this->orderNumber);
+
+        $data = $this->validate([
+            'orderNumber' => PlaceOrder::numberRules(),
+            'orderLookup' => ['nullable', 'string', 'max:300'],
+            'orderNote' => PlaceOrder::noteRules(),
+        ], attributes: [
+            'orderNumber' => __('app.order_number'),
+            'orderLookup' => __('app.order_lookup'),
+            'orderNote' => __('app.order_note'),
+        ]);
+
+        $card = null;
+
+        if (filled($data['orderLookup'])) {
+            $card = CardFinder::find(static::shop(), $data['orderLookup']);
+
+            if ($card === null) {
+                $this->addError('orderLookup', BahrainPhone::isValid($data['orderLookup'])
+                    ? __('app.phone_not_registered')
+                    : __('app.card_not_found'));
+
+                return;
+            }
+        }
+
+        $order = $placeOrder->handle(static::shop(), $card, (int) $data['orderNumber'], $data['orderNote'], static::staff());
+
+        $this->reset('orderNumber', 'orderLookup', 'orderNote');
+        $this->refreshLanes();
+
+        Notification::make()->title(__('app.order_created_number', ['number' => $order->number]))->success()->send();
+    }
+
+    public function markReady(int $orderId, MarkOrderReady $markOrderReady): void
+    {
+        $order = $this->orderFor($orderId);
+
+        // Two people can press at once; the customer must be told only once.
+        if ($order->status !== OrderStatus::Preparing) {
+            $this->refreshLanes();
+
+            return;
+        }
+
+        $phones = $markOrderReady->handle($order);
+        $this->refreshLanes();
+        $this->announceReady($order, $phones);
+    }
+
+    public function markCollected(int $orderId): void
+    {
+        $order = $this->orderFor($orderId);
+
+        if ($order->status === OrderStatus::Ready) {
+            $order->markCollected();
+        }
+
+        $this->refreshLanes();
+    }
+
+    public function stepBack(int $orderId): void
+    {
+        $this->orderFor($orderId)->stepBack();
+        $this->refreshLanes();
+    }
+
+    public function cancelOrderAction(): Action
+    {
+        return Action::make('cancelOrder')
+            ->label(__('app.order_cancel'))
+            ->color('danger')
+            ->link()
+            ->requiresConfirmation()
+            ->modalHeading(fn (array $arguments): string => __('app.order_cancel_heading', ['number' => $this->orderFor((int) $arguments['order'])->number]))
+            ->modalDescription(__('app.order_cancel_help'))
+            ->modalSubmitActionLabel(__('app.order_cancel'))
+            ->action(function (array $arguments): void {
+                $order = $this->orderFor((int) $arguments['order']);
+
+                if (in_array($order->status, [OrderStatus::Preparing, OrderStatus::Ready], true)) {
+                    $order->cancel();
+                }
+
+                $this->refreshLanes();
+            });
+    }
+
+    /**
+     * Closes what was left open, so the board starts the day empty. The orders count as
+     * collected at the time they were ready, not now, and no customer is told.
+     */
+    public function closeOldOrdersAction(): Action
+    {
+        return Action::make('closeOldOrders')
+            ->label(__('app.close_old_orders'))
+            ->requiresConfirmation()
+            ->modalHeading(__('app.close_old_orders_heading'))
+            ->modalDescription(__('app.close_old_orders_help'))
+            ->modalSubmitActionLabel(__('app.close_old_orders'))
+            ->action(function (): void {
+                abort_unless(OrderResource::canAccess(), 403);
+
+                $closed = static::shop()->orders()->forgotten()->update([
+                    'status' => OrderStatus::Collected,
+                    'collected_at' => DB::raw('coalesce(ready_at, created_at)'),
+                ]);
+
+                $this->reset('showOldOrders');
+                $this->refreshLanes();
+                Notification::make()->title(trans_choice('app.old_orders_closed', $closed, ['count' => $closed]))->success()->send();
+            });
+    }
+
+    /**
+     * Tells the cashier whether the customer's phone is being notified. If it is not, a
+     * WhatsApp message is one tap away.
+     */
+    protected function announceReady(Order $order, int $phones): void
+    {
+        $notification = Notification::make()
+            ->title(__('app.order_ready_number', ['number' => $order->number]))
+            ->success();
+
+        $customer = $order->loyaltyCard?->customer;
+
+        if ($customer !== null) {
+            $notification->body($phones > 0 ? __('app.order_phone_notified') : __('app.order_phone_not_following'));
+        }
+
+        if ($customer !== null && $phones === 0) {
+            $notification->persistent()->actions([
+                Action::make('whatsapp')
+                    ->label(__('app.send_whatsapp'))
+                    ->button()
+                    ->close()
+                    ->url(SupportContact::whatsapp($customer->phone, __('app.order_ready_whatsapp', [
+                        'name' => $customer->name,
+                        'number' => $order->number,
+                        'shop' => static::shop()->name,
+                    ])), shouldOpenInNewTab: true),
+            ]);
+        }
+
+        $notification->send();
+    }
+
+    /**
+     * Reads the board again, after a change here or on another device.
+     */
+    public function refreshLanes(): void
+    {
+        unset($this->lanes, $this->laneCounts, $this->oldOrders);
+
+        if ($this->openOrders !== $openOrders = $this->countOpenOrders()) {
+            $this->openOrders = $openOrders;
+            $this->dispatch('refresh-sidebar');
+        }
+    }
+
+    protected function countOpenOrders(): int
+    {
+        return static::shop()->orders()->current()->count();
+    }
+
+    protected function orderFor(int $orderId): Order
+    {
+        abort_unless(OrderResource::canAccess(), 403);
+
+        return static::shop()->orders()->findOrFail($orderId);
     }
 }

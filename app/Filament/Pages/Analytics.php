@@ -2,36 +2,37 @@
 
 namespace App\Filament\Pages;
 
-use App\Models\Merchant;
-use App\Models\User;
+use App\Enums\PanelSection;
+use App\Filament\Concerns\InteractsWithShop;
 use App\Support\ShopAnalytics;
 use BackedEnum;
-use Filament\Facades\Filament;
 use Filament\Pages\Page;
 use Filament\Support\Icons\Heroicon;
+use Livewire\Attributes\Url;
+use UnitEnum;
 
 /**
- * Shop analytics for the owner: stamps, visits, new and returning customers, and
- * the busiest days. Available on plans that include the analytics feature.
+ * Shop analytics for the owner: stamps, visits, new and returning customers, and the
+ * busiest days and hours. Available on plans that include the analytics feature.
  */
 class Analytics extends Page
 {
+    use InteractsWithShop;
+
     protected string $view = 'filament.pages.analytics';
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedChartBar;
 
-    protected static ?int $navigationSort = 6;
+    protected static string|UnitEnum|null $navigationGroup = PanelSection::Shop;
+
+    protected static ?int $navigationSort = 1;
+
+    #[Url(as: 'days')]
+    public int $period = ShopAnalytics::DEFAULT_PERIOD;
 
     public static function canAccess(): bool
     {
-        $shop = Filament::getTenant();
-        $user = Filament::auth()->user();
-
-        return $shop instanceof Merchant
-            && $shop->isOperational()
-            && $shop->hasFeature('analytics')
-            && $user instanceof User
-            && $user->isOwnerOf($shop);
+        return static::shopHas('analytics') && static::isOwner();
     }
 
     public static function getNavigationLabel(): string
@@ -44,14 +45,21 @@ class Analytics extends Page
         return __('app.analytics');
     }
 
+    public function getSubheading(): string
+    {
+        return __('app.analytics_subtitle');
+    }
+
     /**
      * @return array<string, mixed>
      */
-    public function figures(): array
+    protected function getViewData(): array
     {
-        /** @var Merchant $shop */
-        $shop = Filament::getTenant();
+        // The period also comes from the address bar, so only the offered ones are used.
+        if (! in_array($this->period, ShopAnalytics::PERIODS, true)) {
+            $this->period = ShopAnalytics::DEFAULT_PERIOD;
+        }
 
-        return ShopAnalytics::for($shop);
+        return ['figures' => ShopAnalytics::for(static::shop(), $this->period)];
     }
 }

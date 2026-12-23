@@ -10,8 +10,8 @@ use Carbon\CarbonInterface;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Records a bank transfer and extends the shop's paid period. Renewals stack on top of
- * the current end date, so paying early never loses days.
+ * Records a bank transfer and extends the shop's paid period. A renewal starts where the
+ * current period ends, trial included, so paying early never loses days.
  */
 class RecordPayment
 {
@@ -36,12 +36,14 @@ class RecordPayment
                 'recorded_by' => $recordedBy?->id,
             ]);
 
-            $start = $merchant->paid_until && $merchant->paid_until->isFuture()
-                ? $merchant->paid_until
-                : now();
+            $currentEnd = $merchant->status === MerchantStatus::Trial
+                ? $merchant->trial_ends_at
+                : $merchant->paid_until;
+            $start = $currentEnd?->isFuture() ? $currentEnd : now();
 
             $merchant->update([
-                'paid_until' => $start->copy()->addMonthsNoOverflow($months),
+                // Months are counted on the shop's calendar, which can be a day ahead of the server's.
+                'paid_until' => $start->copy()->setTimezone($merchant->timezone)->addMonthsNoOverflow($months)->utc(),
                 'status' => MerchantStatus::Active,
             ]);
 

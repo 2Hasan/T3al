@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\LoyaltyCard;
+use App\Models\Plan;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -21,11 +22,9 @@ class EnglishLocaleTest extends TestCase
     {
         $card = LoyaltyCard::factory()->withStamps(3)->create();
 
-        $this->get('/locale/en');
-
-        $this->get(route('cards.show', $card))
+        $this->withUnencryptedCookie('locale', 'en')->get(route('cards.show', $card))
             ->assertOk()
-            ->assertSee('Collect 10 stamps and get', false)
+            ->assertSee(trans_choice('app.card_stamps_left', 7, ['count' => 7], 'en'))
             ->assertSee('Add to Apple Wallet', false)
             ->assertDontSee('أضف إلى Apple Wallet', false);
     }
@@ -34,11 +33,8 @@ class EnglishLocaleTest extends TestCase
     {
         $card = LoyaltyCard::factory()->create();
 
-        $this->get('/locale/en');
-
-        $this->get(route('cards.show', $card))
-            ->assertSee('dir="ltr"', false)
-            ->assertSee('lang="en"', false);
+        $this->withUnencryptedCookie('locale', 'en')->get(route('cards.show', $card))
+            ->assertSee('<html lang="en" dir="ltr"', false);
     }
 
     public function test_the_card_page_stays_in_arabic_by_default(): void
@@ -48,6 +44,16 @@ class EnglishLocaleTest extends TestCase
         $this->get(route('cards.show', $card))
             ->assertOk()
             ->assertSee('أضف إلى Apple Wallet', false);
+    }
+
+    public function test_a_plan_shows_its_english_name_only_when_it_has_one(): void
+    {
+        $plan = Plan::factory()->create(['name' => 'الكاملة', 'name_en' => 'Complete']);
+        $this->assertSame('الكاملة', $plan->label());
+
+        app()->setLocale('en');
+        $this->assertSame('Complete', $plan->label());
+        $this->assertSame('الأساسية', Plan::factory()->create(['name' => 'الأساسية'])->label());
     }
 
     public function test_every_translation_key_exists_in_both_languages(): void

@@ -1,58 +1,270 @@
-@php
-    $bg = $program->background_color;
-    $fg = $program->foreground_color;
-    $text = \App\Support\Contrast::readable($fg, $bg);
-    $label = \App\Support\Contrast::readable($program->label_color, $bg);
-    $outline = \App\Support\Contrast::readable($program->label_color, $bg, 3.0);
-    $fillText = \App\Support\Contrast::readable($bg, $fg);
-@endphp
-<x-public-layout :title="$program->name">
-    <section aria-labelledby="card-title" class="overflow-hidden rounded-3xl p-6 shadow-xl ring-1 ring-ink/10 sm:p-7" style="background: {{ $bg }}; color: {{ $text }};">
-        <div class="flex items-start justify-between gap-4">
-            <div class="min-w-0">
-                <p class="truncate text-sm font-semibold" style="color: {{ $label }};">{{ $merchant->name }}</p>
-                <h1 id="card-title" class="mt-1 text-2xl leading-tight font-bold break-words">{{ $card->customer->name }}</h1>
-            </div>
-            <div class="shrink-0 text-end">
-                <p class="text-xs font-semibold" style="color: {{ $label }};">{{ __('app.rewards') }}</p>
-                <p class="text-3xl leading-none font-black tabular-nums">{{ $card->rewards_available }}</p>
-            </div>
-        </div>
+<x-public-layout :title="$program->name.' · '.$shop->name" :shop="$shop">
+    <x-slot:head>
+        <meta name="robots" content="noindex">
+        <meta name="mobile-web-app-capable" content="yes">
+        <meta name="apple-mobile-web-app-title" content="{{ $shop->name }}">
+        <link rel="manifest" href="{{ route('cards.manifest', $card) }}">
+    </x-slot:head>
 
-        <ol class="mt-6 grid grid-cols-5 gap-2.5" aria-label="{{ __('app.stamps_label') }}">
-            @for ($i = 0; $i < $program->stamps_required; $i++)
-                @php($filled = $i < $card->stamps)
-                <li class="flex aspect-square items-center justify-center rounded-full border-2 text-base font-bold"
-                    style="border-color: {{ $outline }}; {{ $filled ? 'background: '.$fg.'; color: '.$fillText.';' : '' }}">
-                    <span aria-hidden="true">{{ $filled ? '✓' : $i + 1 }}</span>
-                    <span class="sr-only">{{ $filled ? __('app.stamp_collected') : __('app.stamp_empty') }}</span>
-                </li>
-            @endfor
-        </ol>
+    <h1 class="sr-only">{{ __('app.card_page_title', ['name' => $card->customer->name, 'shop' => $shop->name]) }}</h1>
+    <p id="card-news" class="sr-only" role="status"></p>
 
-        <p class="mt-5 text-sm leading-relaxed" style="color: {{ $label }};">
-            {{ __('app.collect_stamps', ['stamps' => $program->stamps_required, 'reward' => $program->reward_label]) }}
-        </p>
+    <div id="card-status" class="space-y-4">{!! $live['status'] !!}</div>
+
+    <section class="card mt-4 px-6 py-6 text-center">
+        <h2 class="text-lg font-semibold">{{ __('app.show_code') }}</h2>
+        <p class="mt-1 text-sm text-muted">{{ __('app.show_code_text') }}</p>
+        <img src="{{ $qrCode }}" alt="{{ __('app.card_qr') }}" width="280" height="280" class="mx-auto mt-3 w-full max-w-70">
+        <p class="mt-3 text-sm text-muted">{{ __('app.show_code_fallback') }}</p>
     </section>
 
-    <div class="mt-6 grid gap-3">
-        @if ($appleWalletEnabled)
-            <a href="{{ route('cards.apple', $card) }}" class="inline-flex min-h-14 items-center justify-center rounded-2xl bg-black px-5 text-center text-base font-bold text-white motion-safe:transition-transform motion-safe:hover:-translate-y-0.5">
-                {{ __('app.add_to_apple') }}
-            </a>
-        @endif
-        @if ($googleWalletEnabled)
-            <a href="{{ route('cards.google', $card) }}" class="inline-flex min-h-14 items-center justify-center rounded-2xl border-2 border-ink bg-white px-5 text-center text-base font-bold text-ink motion-safe:transition-transform motion-safe:hover:-translate-y-0.5">
-                {{ __('app.add_to_google') }}
-            </a>
-        @endif
+    @if ($appleWalletEnabled || $googleWalletEnabled)
+        <div class="mt-4 grid gap-3">
+            @if ($appleWalletEnabled)
+                <a href="{{ route('cards.apple', $card) }}" class="btn btn-lg bg-black text-white hover:bg-neutral-800">@svg('heroicon-o-wallet', 'size-6', ['aria-hidden' => 'true']) {{ __('app.add_to_apple') }}</a>
+            @endif
+            @if ($googleWalletEnabled)
+                <a href="{{ route('cards.google', $card) }}" class="btn btn-lg btn-line">@svg('heroicon-o-wallet', 'size-6', ['aria-hidden' => 'true']) {{ __('app.add_to_google') }}</a>
+            @endif
+        </div>
+    @endif
 
-        @unless ($appleWalletEnabled || $googleWalletEnabled)
-            <p role="status" class="rounded-2xl bg-brand/20 p-4 text-center text-sm font-medium text-ink">{{ __('app.wallet_unavailable') }}</p>
-        @endunless
-    </div>
+    @if ($pushKey)
+        {{-- Filled in by the script, because only the browser knows what this phone can do. --}}
+        <section id="notice" class="card mt-4 p-5" hidden>
+            <div class="flex items-start gap-4">
+                <span class="flex size-11 shrink-0 items-center justify-center rounded-2xl bg-tint text-tint-ink" aria-hidden="true">@svg('heroicon-o-bell', 'size-6')</span>
+                <div class="min-w-0 flex-1">
+                    <h2 class="font-semibold">{{ __('app.notice_title') }}</h2>
+                    <div data-state="off" hidden>
+                        <p class="mt-1 text-sm leading-relaxed text-muted">{{ __('app.notice_text') }}</p>
+                        <button type="button" data-turn="on" class="btn btn-primary mt-3 w-full">{{ __('app.notice_turn_on') }}</button>
+                    </div>
+                    <div data-state="on" hidden>
+                        <p class="mt-1 text-sm leading-relaxed text-muted">{{ __('app.notice_on') }}</p>
+                        <button type="button" data-turn="off" class="btn btn-quiet -ms-3 mt-1 min-h-11 px-3 text-sm">{{ __('app.notice_turn_off') }}</button>
+                    </div>
+                    <p data-state="blocked" hidden class="mt-1 text-sm leading-relaxed text-muted">{{ __('app.notice_blocked') }}</p>
+                    <p data-state="browser" hidden class="mt-1 text-sm leading-relaxed text-muted">{{ __('app.notice_browser') }}</p>
+                    <div data-state="iphone" hidden>
+                        <p class="mt-1 text-sm leading-relaxed text-muted">{{ __('app.notice_iphone') }}</p>
+                        <ol class="mt-3 space-y-2 text-sm">
+                            <li class="flex items-center gap-2.5">
+                                <span class="flex size-7 shrink-0 items-center justify-center rounded-full bg-tint font-semibold text-tint-ink" aria-hidden="true">1</span>
+                                <span>{{ __('app.notice_iphone_1') }}</span>
+                                @svg('heroicon-o-arrow-up-on-square', 'size-5 shrink-0 text-link', ['aria-hidden' => 'true'])
+                            </li>
+                            <li class="flex items-center gap-2.5">
+                                <span class="flex size-7 shrink-0 items-center justify-center rounded-full bg-tint font-semibold text-tint-ink" aria-hidden="true">2</span>
+                                <span>{{ __('app.notice_iphone_2') }}</span>
+                            </li>
+                            <li class="flex items-center gap-2.5">
+                                <span class="flex size-7 shrink-0 items-center justify-center rounded-full bg-tint font-semibold text-tint-ink" aria-hidden="true">3</span>
+                                <span>{{ __('app.notice_iphone_3') }}</span>
+                            </li>
+                        </ol>
+                    </div>
+                    <p data-error hidden role="alert" class="field-error">{{ __('app.notice_failed') }}</p>
+                </div>
+            </div>
+        </section>
+    @endif
 
-    <p class="mt-8 text-center text-sm leading-relaxed text-ink-soft">
-        {{ __('app.after_adding_show_cashier') }}
-    </p>
+    <div id="card-details" class="mt-4 space-y-4">{!! $live['details'] !!}</div>
+
+    @if (filled($program->terms))
+        <details class="card group mt-4">
+            <summary class="flex min-h-14 cursor-pointer list-none items-center justify-between gap-3 px-5 font-medium [&::-webkit-details-marker]:hidden">
+                {{ __('app.terms') }}
+                @svg('heroicon-m-chevron-down', 'size-5 shrink-0 text-muted transition-transform group-open:rotate-180', ['aria-hidden' => 'true'])
+            </summary>
+            <p class="px-5 pb-5 text-sm leading-relaxed whitespace-pre-line text-muted"><bdi>{{ $program->terms }}</bdi></p>
+        </details>
+    @endif
+
+    {{-- Keeps the page up to date: new stamps, and the order when it is ready. --}}
+    <script>
+        (() => {
+            const address = @js(route('cards.live', $card, absolute: false));
+            const words = @js(['stamp' => __('app.new_stamp_arrived'), 'ready' => __('app.your_order_ready')]);
+            const status = document.getElementById('card-status');
+            const details = document.getElementById('card-details');
+            const news = document.getElementById('card-news');
+            const title = document.title;
+            let shown = @js(collect($live)->only('version', 'stamps', 'ready', 'open'));
+            let failures = 0;
+            let timer;
+
+            const chime = () => {
+                navigator.vibrate?.([200, 100, 200]);
+
+                try {
+                    const audio = new AudioContext();
+
+                    [660, 880].forEach((pitch, index) => {
+                        const tone = audio.createOscillator();
+                        const volume = audio.createGain();
+                        const start = audio.currentTime + index * 0.22;
+                        tone.frequency.value = pitch;
+                        volume.gain.setValueAtTime(0.0001, start);
+                        volume.gain.exponentialRampToValueAtTime(0.35, start + 0.03);
+                        volume.gain.exponentialRampToValueAtTime(0.0001, start + 0.5);
+                        tone.connect(volume).connect(audio.destination);
+                        tone.start(start);
+                        tone.stop(start + 0.55);
+                    });
+                } catch {}
+            };
+
+            const show = (next) => {
+                const newStamps = next.stamps - shown.stamps;
+                const isReady = next.ready.some((id) => ! shown.ready.includes(id));
+
+                status.innerHTML = next.status;
+                details.innerHTML = next.details;
+
+                if (newStamps > 0) {
+                    [...status.querySelectorAll('[data-stamp]')].slice(-newStamps).forEach((stamp) => stamp.classList.add('motion-safe:animate-stamp'));
+                    news.textContent = words.stamp;
+                }
+
+                if (isReady) {
+                    news.textContent = words.ready;
+                    window.scrollTo({ top: 0, behavior: 'smooth' });
+                    chime();
+                }
+
+                document.title = next.ready.length ? `${words.ready} · ${title}` : title;
+                shown = next;
+            };
+
+            const check = async () => {
+                clearTimeout(timer);
+
+                try {
+                    const response = await fetch(address, { headers: { Accept: 'application/json' }, cache: 'no-store' });
+
+                    // The shop renewed the link, so this address no longer exists.
+                    if (response.status === 404) return location.reload();
+
+                    if (! response.ok) throw new Error(`The server answered ${response.status}.`);
+
+                    const next = await response.json();
+                    failures = 0;
+
+                    if (next.version !== shown.version) show(next);
+                } catch {
+                    failures++;
+                }
+
+                // Coming back to the page also checks, so two checks may end at the same time.
+                clearTimeout(timer);
+                timer = setTimeout(check, Math.min(60_000, (shown.open ? 8_000 : 30_000) * (failures + 1)));
+            };
+
+            timer = setTimeout(check, 8_000);
+            document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && check());
+            window.addEventListener('online', check);
+        })();
+    </script>
+
+    @if ($pushKey)
+        {{-- "Tell me when my order is ready" for this phone. --}}
+        <script>
+            (() => {
+                const box = document.getElementById('notice');
+                const address = @js(route('cards.notifications.store', $card, absolute: false));
+                const key = @js($pushKey);
+                const remembered = @js('t3al-notice-'.$card->code);
+                const isIphone = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+                const isInstalled = window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+                const isSupported = 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+
+                const show = (state) => {
+                    box.hidden = false;
+                    box.querySelectorAll('[data-state]').forEach((part) => part.hidden = part.dataset.state !== state);
+                    box.querySelector('[data-error]').hidden = true;
+                };
+
+                const memory = {
+                    get: () => { try { return localStorage.getItem(remembered) === 'on'; } catch { return false; } },
+                    set: (on) => { try { on ? localStorage.setItem(remembered, 'on') : localStorage.removeItem(remembered); } catch {} },
+                };
+
+                const send = (method, body) => fetch(address, {
+                    method,
+                    headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+                    body: JSON.stringify(body),
+                }).then((response) => {
+                    if (! response.ok) throw new Error(`The server answered ${response.status}.`);
+                });
+
+                const applicationKey = () => {
+                    const text = atob(key.replaceAll('-', '+').replaceAll('_', '/').padEnd(Math.ceil(key.length / 4) * 4, '='));
+
+                    return Uint8Array.from(text, (letter) => letter.charCodeAt(0));
+                };
+
+                const subscribe = async () => {
+                    const worker = await navigator.serviceWorker.register('/sw.js', { scope: '/c/' });
+                    const ready = worker.active ? worker : await new Promise((resolve) => {
+                        const starting = worker.installing ?? worker.waiting;
+                        starting.addEventListener('statechange', () => starting.state === 'activated' && resolve(worker));
+                    });
+                    let subscription = await ready.pushManager.getSubscription();
+                    const current = subscription?.options.applicationServerKey;
+
+                    // A phone that signed up with an older key has to sign up again.
+                    if (current && btoa(String.fromCharCode(...new Uint8Array(current))) !== btoa(String.fromCharCode(...applicationKey()))) {
+                        await subscription.unsubscribe();
+                        subscription = null;
+                    }
+
+                    subscription ??= await ready.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: applicationKey() });
+                    await send('POST', subscription.toJSON());
+                };
+
+                const turnOn = async () => {
+                    if (await Notification.requestPermission() !== 'granted') {
+                        return show(Notification.permission === 'denied' ? 'blocked' : 'off');
+                    }
+
+                    await subscribe();
+                    memory.set(true);
+                    show('on');
+                };
+
+                const turnOff = async () => {
+                    const worker = await navigator.serviceWorker.getRegistration('/c/');
+                    const subscription = await worker?.pushManager.getSubscription();
+
+                    // Other shops' cards on this phone may still use it, so only this card is taken off.
+                    if (subscription) await send('DELETE', { endpoint: subscription.endpoint });
+
+                    memory.set(false);
+                    show('off');
+                };
+
+                box.querySelectorAll('[data-turn]').forEach((button) => button.addEventListener('click', async () => {
+                    button.disabled = true;
+
+                    try {
+                        await (button.dataset.turn === 'on' ? turnOn() : turnOff());
+                    } catch {
+                        box.querySelector('[data-error]').hidden = false;
+                    } finally {
+                        button.disabled = false;
+                    }
+                }));
+
+                if (isIphone && ! isInstalled) return show('iphone');
+                if (! isSupported) return show('browser');
+                if (Notification.permission === 'denied') return show('blocked');
+                if (Notification.permission !== 'granted' || ! memory.get()) return show('off');
+
+                show('on');
+                subscribe().catch(() => show('off'));
+            })();
+        </script>
+    @endif
 </x-public-layout>

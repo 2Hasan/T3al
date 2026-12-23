@@ -1,32 +1,141 @@
+/*
+ * The design system's values, shared by the public pages and both panels.
+ *
+ * Colours are named by role. Each role has a light and a dark value, so a template
+ * that uses `bg-surface text-ink` is correct in both modes. Every text and
+ * background pair below meets WCAG AA (4.5:1 or more).
+ */
+:root {
+    --canvas: #F3F8F5;
+    --surface: #FFFFFF;
+    --soft: #F7FBF9;
+    --line: #DDE9E2;
+    --line-strong: #C2D3CA;
+    --ink: #12261D;
+    --muted: #4F6459;
+
+    /* The main action. */
+    --accent: #1F855B;
+    --accent-hover: #196B4A;
+    --accent-ink: #FFFFFF;
+    --link: #196B4A;
+
+    /* Calm highlights and "good" states. */
+    --tint: #DCF4E7;
+    --tint-strong: #BEE9D1;
+    --tint-ink: #16553D;
+
+    /* In progress, or needs a look. */
+    --warn: #FEF3D9;
+    --warn-ink: #7A4A00;
+
+    /* Destructive or failed. */
+    --bad: #FDECEA;
+    --bad-ink: #9F2A22;
+    --bad-solid: #C23A30;
+
+    /* Neutral information. */
+    --info: #E8F0FD;
+    --info-ink: #25509B;
+
+    /* Chart columns. */
+    --chart: #1F855B;
+
+    --shade: 18 38 29;
+}
+
+.dark {
+    --canvas: #0B1712;
+    --surface: #12221B;
+    --soft: #182C23;
+    --line: #22392E;
+    --line-strong: #33513F;
+    --ink: #EAF5EF;
+    --muted: #A6BDB1;
+
+    --accent: #7FD0A6;
+    --accent-hover: #95D9B4;
+    --accent-ink: #0A2A1E;
+    --link: #95D9B4;
+
+    --tint: #1A3B2D;
+    --tint-strong: #24503D;
+    --tint-ink: #AEE5C8;
+
+    --warn: #3A2D10;
+    --warn-ink: #F7D48E;
+
+    --bad: #40201C;
+    --bad-ink: #F8B9B2;
+    --bad-solid: #C23A30;
+
+    --info: #1B2C49;
+    --info-ink: #B5CFFB;
+
+    --chart: #4DB283;
+
+    --shade: 0 0 0;
+}
+
+@theme inline {
+    --color-canvas: var(--canvas);
+    --color-surface: var(--surface);
+    --color-soft: var(--soft);
+    --color-line: var(--line);
+    --color-line-strong: var(--line-strong);
+    --color-ink: var(--ink);
+    --color-muted: var(--muted);
+    --color-accent: var(--accent);
+    --color-accent-hover: var(--accent-hover);
+    --color-accent-ink: var(--accent-ink);
+    --color-link: var(--link);
+    --color-tint: var(--tint);
+    --color-tint-strong: var(--tint-strong);
+    --color-tint-ink: var(--tint-ink);
+    --color-warn: var(--warn);
+    --color-warn-ink: var(--warn-ink);
+    --color-bad: var(--bad);
+    --color-bad-ink: var(--bad-ink);
+    --color-bad-solid: var(--bad-solid);
+    --color-info: var(--info);
+    --color-info-ink: var(--info-ink);
+    --color-chart: var(--chart);
+
+    --shadow-card: 0 1px 2px rgb(var(--shade) / 0.04), 0 10px 28px -20px rgb(var(--shade) / 0.28);
+    --shadow-lift: 0 2px 6px rgb(var(--shade) / 0.05), 0 24px 48px -28px rgb(var(--shade) / 0.42);
+}
+
 @theme {
-    --color-brand: #A9D6BD;
-    --color-ink: #2E2A27;
-    --color-ink-soft: #6B645D;
-    --color-cream: #F7F4EE;
-    --color-teal: #A9D6BD;
-    --color-teal-deep: #2F5F55;
-    --color-danger: #8B3F35;
+    /* The brand scale. Same in both modes: use it for artwork, not for text on a surface. */
+    --color-mint-50: #EFFAF4;
+    --color-mint-100: #DCF4E7;
+    --color-mint-200: #BEE9D1;
+    --color-mint-300: #95D9B4;
+    --color-mint-400: #63C192;
+    --color-mint-500: #38A475;
+    --color-mint-600: #1F855B;
+    --color-mint-700: #196B4A;
+    --color-mint-800: #16553D;
+    --color-mint-900: #134533;
+    --color-mint-950: #0A2A1E;
 
-    --font-sans: 'Inter', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
-    --font-arabic: 'Tajawal', ui-sans-serif, system-ui, sans-serif;
+    --font-sans: 'Readex Pro', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Tahoma, sans-serif;
 
-    --animate-stamp: stamp 520ms cubic-bezier(0.2, 0.9, 0.3, 1.4) both;
-    --animate-float: float 6s ease-in-out infinite;
-    --animate-pop: pop 600ms cubic-bezier(0.2, 0.9, 0.3, 1.3) both;
+    --radius-control: 0.875rem;
+    --radius-card: 1.25rem;
+    --radius-panel: 1.75rem;
+
+    --animate-stamp: stamp 480ms cubic-bezier(0.2, 0.9, 0.3, 1.3) both;
+    --animate-rise: rise 420ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
 
     @keyframes stamp {
-        0% { transform: scale(1.6) rotate(-12deg); opacity: 0; }
-        60% { transform: scale(0.92) rotate(2deg); opacity: 1; }
-        100% { transform: scale(1) rotate(0); opacity: 1; }
+        0% { transform: scale(1.7) rotate(-14deg); opacity: 0; }
+        60% { transform: scale(0.94) rotate(2deg); opacity: 1; }
+        100% { transform: none; opacity: 1; }
     }
 
-    @keyframes float {
-        0%, 100% { transform: translateY(0); }
-        50% { transform: translateY(-8px); }
-    }
-
-    @keyframes pop {
-        from { opacity: 0; transform: translateY(12px) scale(0.9); }
+    @keyframes rise {
+        from { opacity: 0; transform: translateY(10px); }
         to { opacity: 1; transform: none; }
     }
 }

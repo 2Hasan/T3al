@@ -25,6 +25,8 @@ class RedeemReward
                 throw new NoRewardAvailable;
             }
 
+            $before = $locked->balanceSnapshot();
+
             $locked->update([
                 'rewards_available' => $locked->rewards_available - 1,
                 'rewards_redeemed' => $locked->rewards_redeemed + 1,
@@ -36,6 +38,7 @@ class RedeemReward
                 'user_id' => $staff->id,
                 'type' => CardActivityType::Redeem,
                 'quantity' => 1,
+                'card_before' => $before,
             ]);
 
             return $locked;

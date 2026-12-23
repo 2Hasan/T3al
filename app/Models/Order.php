@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Enums\OrderStatus;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -16,6 +17,12 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 class Order extends Model
 {
     use HasFactory;
+
+    /**
+     * An open order that has not moved for this long was most likely handed over and never
+     * closed. It leaves every screen, and the orders board offers to close it.
+     */
+    public const CURRENT_HOURS = 12;
 
     /**
      * @return array<string, string>
@@ -54,6 +61,37 @@ class Order extends Model
         return $this->belongsTo(User::class, 'created_by');
     }
 
+    /**
+     * Orders on their way now: open, and placed or made ready in the last hours.
+     *
+     * @param  Builder<Order>  $query
+     * @return Builder<Order>
+     */
+    public function scopeCurrent(Builder $query): Builder
+    {
+        return $query->open()->whereRaw('coalesce(ready_at, created_at) >= ?', [now()->subHours(self::CURRENT_HOURS)]);
+    }
+
+    /**
+     * Orders nobody closed.
+     *
+     * @param  Builder<Order>  $query
+     * @return Builder<Order>
+     */
+    public function scopeForgotten(Builder $query): Builder
+    {
+        return $query->open()->whereRaw('coalesce(ready_at, created_at) < ?', [now()->subHours(self::CURRENT_HOURS)]);
+    }
+
+    /**
+     * @param  Builder<Order>  $query
+     * @return Builder<Order>
+     */
+    public function scopeOpen(Builder $query): Builder
+    {
+        return $query->whereIn('status', [OrderStatus::Preparing, OrderStatus::Ready]);
+    }
+
     public function markReady(): void
     {
         $this->update(['status' => OrderStatus::Ready, 'ready_at' => now()]);
@@ -62,5 +100,23 @@ class Order extends Model
     public function markCollected(): void
     {
         $this->update(['status' => OrderStatus::Collected, 'collected_at' => now()]);
+    }
+
+    public function cancel(): void
+    {
+        $this->update(['status' => OrderStatus::Cancelled]);
+    }
+
+    /**
+     * One step back, for a button pressed by mistake: collected orders become ready
+     * again, and ready orders go back to being prepared.
+     */
+    public function stepBack(): void
+    {
+        match ($this->status) {
+            OrderStatus::Collected => $this->update(['status' => OrderStatus::Ready, 'collected_at' => null]),
+            OrderStatus::Ready => $this->update(['status' => OrderStatus::Preparing, 'ready_at' => null]),
+            default => null,
+        };
     }
 }

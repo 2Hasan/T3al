@@ -7,30 +7,13 @@ use App\Filament\Pages\ScanCard;
 use App\Filament\Resources\Orders\OrderResource;
 use App\Models\Merchant;
 use App\Models\Plan;
-use App\Models\User;
 use App\Support\PlanFeatures;
-use Filament\Facades\Filament;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
 class PlanFeaturesTest extends TestCase
 {
     use RefreshDatabase;
-
-    private function memberOf(Merchant $merchant, MerchantRole $role): User
-    {
-        $user = User::factory()->create();
-        $merchant->users()->attach($user, ['role' => $role->value]);
-
-        return $user;
-    }
-
-    private function actingInPanel(User $user, Merchant $merchant): void
-    {
-        $this->actingAs($user);
-        Filament::setCurrentPanel('merchant');
-        Filament::setTenant($merchant);
-    }
 
     private function shopWithFeatures(array $features): Merchant
     {

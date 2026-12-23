@@ -14,10 +14,13 @@ return Application::configure(basePath: dirname(__DIR__))
     )
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->web(append: [SetLocale::class]);
+        // Error pages are drawn before the session starts, so they read the language from the plain cookie.
+        $middleware->encryptCookies(except: [SetLocale::COOKIE]);
         // Every response, including the Filament panels, gets the security headers.
         $middleware->append(SecurityHeaders::class);
-        // Apple Wallet calls these endpoints from the device itself, with no session or CSRF token.
-        $middleware->preventRequestForgery(except: ['passkit/*']);
+        // Apple Wallet calls its endpoints from the device itself, with no session or CSRF token. A card page
+        // can stay open for days, longer than any session, and its own unguessable code protects it.
+        $middleware->preventRequestForgery(except: ['passkit/*', 'c/*/notifications']);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         //

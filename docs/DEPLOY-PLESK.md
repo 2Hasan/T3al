@@ -52,19 +52,17 @@ The script installs dependencies without dev packages, builds the front end, run
 ## 5. First deploy
 
 1. Run the deploy script (Plesk deploy, or `PHP_BIN=/opt/plesk/php/8.3/bin/php bash deploy/plesk-deploy.sh` over SSH).
-2. Create the first admin user. Do not run `db:seed` on production, because the seeder creates demo accounts with the password `password`:
+2. Create the first admin user. The command asks for the password. It also sets a new password for an admin who forgot theirs:
 
    ```bash
-   php artisan tinker
+   /opt/plesk/php/8.3/bin/php artisan admin:create you@example.com
    ```
 
-   ```php
-   $u = App\Models\User::create(['name' => 'Owner', 'email' => 'you@example.com', 'password' => Hash::make('a-strong-password')]);
-   $u->forceFill(['is_admin' => true])->save();
-   ```
+   `db:seed` is for a local copy only. It creates demo accounts with the password `password`, and refuses to run with `APP_ENV=production`.
 
-3. Open `https://7assan.dev/admin` and go to **إعدادات البريد** (Email settings). Enter the SMTP host, port, encryption, username, password and the sender address, then save and send a test email. Team invitations cannot be sent until this works. Until then, shop owners see a message that email is not set up.
-4. Check each plan in the admin panel. Ready orders appear only for plans that include **طلبات الانتظار** (`order_queue`). **بطاقات الولاء** (`loyalty_cards`) covers the loyalty cards, the cashier scan screen and the wallets.
+3. Open `https://7assan.dev/admin` and go to **البريد الإلكتروني** (Email). Enter the SMTP host, port, encryption, username, password and the sender address, then save and send a test email. Team invitations cannot be sent until this works. Until then, shop owners see a message that email is not set up.
+4. Check each plan in the admin panel. Orders appear only for plans that include **الطلبات الجاهزة** (`order_queue`). **بطاقات الولاء** (`loyalty_cards`) covers the loyalty cards, the cashier scan screen and the wallets.
+5. Open **حالة النظام** (System status). It lists what still needs attention on the server.
 
 ## 6. Scheduler
 
@@ -74,7 +72,11 @@ Add a Plesk cron job, every minute, using the PHP 8.3 path:
 /opt/plesk/php/8.3/bin/php /full/path/to/repo/artisan schedule:run >> /dev/null 2>&1
 ```
 
-This runs `merchants:suspend-expired` daily at 00:05, which suspends shops whose trial or paid period has ended.
+This one line runs everything that happens by itself:
+
+- `merchants:suspend-expired` daily at 00:05 suspends shops whose trial or paid period has ended.
+- `merchants:remind-ending` daily at 10:10 emails owners 7 days and 1 day before their period ends.
+- Waiting jobs, such as wallet updates, are sent every minute. No separate queue worker is needed.
 
 ## 7. Smoke test
 

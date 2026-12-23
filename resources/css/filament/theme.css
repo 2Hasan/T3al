@@ -1,215 +1,999 @@
 @import '../../../vendor/filament/filament/resources/css/theme.css';
+@import '../fonts.css';
 @import '../brand-tokens.css';
+@import '../components.css';
 
 @source '../../../app/Filament';
+@source '../../../app/Providers/Filament';
 @source '../../../resources/views/filament';
+@source '../../../resources/views/components';
 
-/*
- * Filament sets --font-family on :root. This selector has higher specificity,
- * so the Arabic panel uses Tajawal and the English panel keeps Inter.
- */
-html[dir='rtl'] {
-    --font-family: 'Tajawal', ui-sans-serif, system-ui, sans-serif;
+/* Filament draws every corner from these three values, so this rounds the whole panel. */
+@theme {
+    --radius-md: 0.625rem;
+    --radius-lg: 0.875rem;
+    --radius-xl: 1.25rem;
 }
 
-/*
- * Filled primary buttons: brand amber fill with ink labels (8.1:1) in both modes.
- * Filament's colour classes set --bg and --text (light) and --dark-bg and
- * --dark-text (dark) on the button itself. These rules are more specific than
- * those classes, and the hover rule sets the text variables too, because
- * Filament's hover classes would otherwise change the label colour.
- */
-.fi-btn.fi-color-primary:not(.fi-outlined) {
-    --bg: var(--primary-500);
-    --text: var(--color-ink);
-    --dark-bg: var(--primary-500);
-    --dark-text: var(--color-ink);
+/* --------------------------------------------------------------------------
+ * Page
+ * ----------------------------------------------------------------------- */
+.fi-body {
+    background-color: var(--canvas);
+    color: var(--ink);
+    text-wrap: pretty;
 }
 
-.fi-btn.fi-color-primary:not(.fi-outlined):hover {
-    --bg: var(--primary-400);
-    --text: var(--color-ink);
-    --dark-bg: var(--primary-400);
-    --dark-text: var(--color-ink);
+.fi-main {
+    padding-inline: clamp(1rem, 2.4vw, 2.25rem);
 }
 
-/* Filled danger buttons: brand red with white labels (6.5:1) in both modes. */
-.fi-btn.fi-color-danger:not(.fi-outlined) {
-    --dark-bg: var(--danger-600);
-    --dark-text: oklch(100% 0 0);
+.fi-page-header-main-ctn {
+    row-gap: 1.25rem;
+    padding-block: 1.5rem 2.5rem;
 }
 
-.fi-btn.fi-color-danger:not(.fi-outlined):hover {
-    --bg: var(--danger-700);
-    --text: oklch(100% 0 0);
-    --dark-bg: var(--danger-700);
-    --dark-text: oklch(100% 0 0);
+.fi-page-content {
+    row-gap: 1.25rem;
 }
 
-/*
- * Motion rule: only transform and opacity animate. These Filament control
- * classes list colour properties in their transition-property, so the list is
- * reset here. Other Filament classes are not restyled by this design.
- */
-.fi-btn,
-.fi-icon-btn,
-.fi-input-wrp,
-.fi-badge .fi-badge-delete-btn,
-.fi-breadcrumbs ol li a,
-.fi-dropdown-list-item,
-.fi-global-search-result,
-.fi-pagination-item-btn,
-.fi-sidebar-item-btn,
-.fi-sidebar-group-dropdown-trigger-btn,
-.fi-sidebar-database-notifications-btn,
-.fi-sidebar .fi-user-menu-trigger,
-.fi-tabs-item,
-.fi-tabs-item .fi-tabs-item-label,
-.fi-topbar-item-btn,
-.fi-user-menu-trigger {
-    transition-property: transform, opacity;
+.fi-header {
+    gap: 0.875rem 1.5rem;
 }
 
-/* Modern surfaces, shared by both panels. Sections get a larger radius and a soft shadow. */
-.fi-section {
-    border-radius: 1.25rem;
-    box-shadow: 0 0 0 1px rgb(28 25 23 / 0.08), 0 12px 32px -20px rgb(28 25 23 / 0.35);
+.fi-header-heading {
+    color: var(--ink);
+    font-size: clamp(1.5rem, 1.2rem + 1vw, 1.875rem);
+    font-weight: 700;
+    line-height: 1.35;
+    letter-spacing: 0;
 }
 
-.dark .fi-section {
-    box-shadow: 0 0 0 1px rgb(255 255 255 / 0.1), 0 12px 32px -20px rgb(0 0 0 / 0.6);
+.fi-header-subheading {
+    margin-top: 0.25rem;
+    color: var(--muted);
+    font-size: 0.9375rem;
+    line-height: 1.7;
 }
 
+:focus-visible {
+    outline-color: var(--color-mint-500);
+}
+
+/* --------------------------------------------------------------------------
+ * Side menu: a floating card on wide screens, a sheet on phones and tablets
+ * ----------------------------------------------------------------------- */
+.fi-sidebar {
+    background-color: var(--surface);
+}
+
+.fi-sidebar .fi-sidebar-header {
+    height: 4.25rem;
+    flex-shrink: 0;
+    background: transparent;
+    padding-inline: 1.25rem;
+}
+
+.fi-sidebar .fi-sidebar-header .fi-logo {
+    height: auto !important;
+    margin-inline-start: 0;
+    color: var(--ink);
+}
+
+.fi-sidebar-nav {
+    margin-top: 0.75rem;
+    padding: 0.25rem 1.25rem 1rem;
+    row-gap: 0.875rem;
+    scrollbar-width: thin;
+    scrollbar-color: var(--line-strong) transparent;
+}
+
+.fi-sidebar-nav-groups {
+    row-gap: 0.875rem;
+}
+
+.fi-sidebar-group,
+.fi-sidebar-group-items {
+    row-gap: 0.125rem;
+}
+
+.fi-sidebar-header-controls::after {
+    display: none;
+}
+
+.fi-sidebar .fi-tenant-menu {
+    margin: 0 0.75rem;
+}
+
+.fi-tenant-menu-trigger {
+    border: 1px solid var(--line);
+    background: var(--soft);
+    padding: 0.625rem;
+}
+
+.fi-tenant-menu-trigger-tenant-name {
+    color: var(--ink);
+    font-weight: 600;
+}
+
+.fi-tenant-menu-trigger .fi-avatar,
+.fi-sidebar .fi-user-menu-trigger .fi-avatar {
+    border-radius: 0.75rem;
+}
+
+/* Initials are drawn light green. On dark pages the same picture is turned dark green. */
+.dark .fi-avatar[src^="data:image/svg+xml"] {
+    filter: invert(0.9) hue-rotate(180deg);
+}
+
+.fi-sidebar-group-btn {
+    padding-block: 0.25rem;
+}
+
+.fi-sidebar-group-label {
+    color: var(--muted);
+    font-size: 0.75rem;
+    font-weight: 500;
+}
+
+.fi-sidebar-item-btn {
+    min-height: 2.75rem;
+    padding: 0.25rem 0.75rem;
+}
+
+.fi-sidebar-item-btn > .fi-icon {
+    color: var(--muted);
+}
+
+.fi-sidebar-item-label {
+    color: var(--ink);
+    font-size: 0.9375rem;
+    font-weight: 500;
+}
+
+.fi-sidebar-item.fi-sidebar-item-has-url > .fi-sidebar-item-btn:hover {
+    background-color: var(--soft);
+}
+
+.fi-sidebar-item.fi-active > .fi-sidebar-item-btn,
+.fi-sidebar-item.fi-active > .fi-sidebar-item-btn:hover {
+    background-color: var(--tint);
+}
+
+.fi-sidebar-item.fi-active > .fi-sidebar-item-btn > .fi-icon,
+.fi-sidebar-item.fi-active > .fi-sidebar-item-btn > .fi-sidebar-item-label {
+    color: var(--tint-ink);
+}
+
+.fi-sidebar-item.fi-active > .fi-sidebar-item-btn > .fi-sidebar-item-label {
+    font-weight: 600;
+}
+
+.fi-sidebar-footer {
+    margin-inline: 0.75rem;
+    border-color: var(--line);
+}
+
+/* The panels bring their own top bar on phones (filament/top-bar.blade.php). */
+.fi-body > .fi-layout-sidebar-toggle-btn-ctn {
+    display: none;
+}
+
+@media (min-width: 64rem) {
+    .fi-sidebar-item-btn {
+        min-height: 2.5rem;
+    }
+
+    .fi-sidebar,
+    .fi-sidebar.fi-sidebar-open {
+        position: sticky;
+        top: 0.875rem;
+        height: calc(100dvh - 1.75rem);
+        margin-block: 0.875rem;
+        margin-inline-start: 0.875rem;
+        overflow: hidden;
+        border: 1px solid var(--line);
+        border-radius: var(--radius-panel);
+        background-color: var(--surface);
+        box-shadow: 0 1px 2px rgb(var(--shade) / 0.04), 0 10px 28px -20px rgb(var(--shade) / 0.28);
+    }
+
+    /* The user menu opens upwards out of the card, so the card must not clip it. */
+    .fi-sidebar:has(.fi-dropdown-panel) {
+        overflow: visible;
+    }
+}
+
+/* --------------------------------------------------------------------------
+ * Cards, sections and tables
+ * ----------------------------------------------------------------------- */
+.fi-section:not(.fi-section-not-contained):not(.fi-aside),
+.fi-section.fi-aside:not(.fi-section-not-contained) > .fi-section-content-ctn,
 .fi-ta-ctn,
 .fi-wi-stats-overview-stat {
-    border-radius: 1.25rem;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-card);
+    background-color: var(--surface);
+    box-shadow: 0 1px 2px rgb(var(--shade) / 0.04), 0 10px 28px -20px rgb(var(--shade) / 0.28);
 }
 
-.fi-topbar {
-    box-shadow: 0 1px 0 rgb(28 25 23 / 0.06);
+/* A long description must wrap inside the card and not push the column wider. */
+.fi-section.fi-section-not-contained {
+    grid-template-columns: minmax(0, 1fr);
 }
 
-/*
- * Panel canvas, matching the marketing site: a cream page, white surfaces and
- * ink headings in light mode. Dark mode keeps Filament's own palette.
- */
-html:not(.dark) .fi-body {
-    background-color: var(--color-cream);
+.fi-section .fi-section-header-heading,
+.fi-ta-ctn .fi-ta-header-heading {
+    color: var(--ink);
 }
 
-html:not(.dark) .fi-topbar > nav {
-    background-color: rgb(255 255 255 / 0.92);
-    backdrop-filter: blur(12px);
+.fi-section .fi-section-header-description,
+.fi-ta-ctn .fi-ta-header-description {
+    color: var(--muted);
 }
 
-html:not(.dark) .fi-sidebar {
-    background-color: rgb(255 255 255 / 0.96);
+.fi-section:not(.fi-section-not-contained):not(.fi-aside).fi-section-has-header:not(.fi-collapsed) > .fi-section-content-ctn {
+    border-top: 0;
 }
 
-html:not(.dark) .fi-main-ctn .fi-header-heading {
-    color: var(--color-ink);
-    font-weight: 900;
-    letter-spacing: -0.02em;
+.fi-section:not(.fi-section-not-contained):not(.fi-aside).fi-section-has-header > .fi-section-content-ctn > .fi-section-content {
+    padding-top: 0.5rem;
 }
 
-/* Active sidebar item: a soft amber wash with ink text, like the brand accents. */
-.fi-sidebar-item.fi-active > .fi-sidebar-item-btn {
-    background-color: color-mix(in oklab, var(--color-brand) 16%, transparent);
-    font-weight: 700;
+.fi-ta-ctn .fi-ta-header,
+.fi-ta-ctn .fi-ta-header-toolbar,
+.fi-ta-content-ctn,
+.fi-ta-content-ctn > *,
+.fi-ta-table :is(thead, tbody, tr) {
+    border-color: var(--line);
 }
 
-/* Stat tiles: rounder, with the big number carrying the hierarchy. */
-.fi-wi-stats-overview-stat {
-    border-radius: 1.25rem;
-    box-shadow: 0 0 0 1px rgb(28 25 23 / 0.06), 0 10px 28px -22px rgb(28 25 23 / 0.45);
+/* Search and filters start where the eye starts, instead of at the far end. */
+.fi-ta-ctn .fi-ta-header-toolbar {
+    padding: 0.875rem 1rem;
 }
 
-.fi-wi-stats-overview-stat-value {
-    font-weight: 900;
-    letter-spacing: -0.02em;
+.fi-ta-ctn .fi-ta-header-toolbar > .fi-ta-actions:not(:has(> *)) {
+    display: none;
 }
 
-/* The stats grid sits inside a section; that section should not draw its own frame around the tiles. */
-.fi-wi-stats-overview .fi-section {
+.fi-ta-ctn .fi-ta-header-toolbar > :nth-child(2) {
+    flex: 1;
+    margin-inline-start: 0;
+    column-gap: 0.625rem;
+}
+
+.fi-ta-ctn .fi-ta-header-toolbar .fi-ta-search-field {
+    flex: 1;
+    max-width: 26rem;
+}
+
+/* A list without a search box: its filters open towards the list, not over the menu. */
+.fi-ta-ctn .fi-ta-header-toolbar:not(:has(.fi-ta-search-field)) .fi-ta-filters-dropdown {
+    margin-inline-start: auto;
+}
+
+/* The filter button always carries the number of active filters, zero included. */
+.fi-ta-ctn:not(:has(.fi-ta-filter-indicators)) .fi-ta-filters-dropdown .fi-btn-badge-ctn {
+    display: none;
+}
+
+/* Lists drawn as cards: the cards stand on the page, not inside another box. */
+.fi-ta-ctn.fi-ta-ctn-with-content-layout {
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+    overflow: visible;
+}
+
+.fi-ta-ctn-with-content-layout .fi-ta-content-ctn {
+    overflow: visible;
+}
+
+.fi-ta-content-ctn .fi-ta-content.fi-ta-content-grid {
+    gap: 1.25rem;
+    padding: 0;
+}
+
+.fi-ta-content-ctn .fi-ta-content.fi-ta-content-grid .fi-ta-record,
+.fi-ta-ctn-with-content-layout .fi-ta-empty-state {
+    border: 1px solid var(--line);
+    border-radius: var(--radius-card);
+    background-color: var(--surface);
+    box-shadow: 0 1px 2px rgb(var(--shade) / 0.04), 0 10px 28px -20px rgb(var(--shade) / 0.28);
+}
+
+.fi-ta-ctn-with-content-layout .fi-ta-empty-state {
+    border-color: var(--line) !important;
+}
+
+.fi-ta-content-ctn .fi-ta-content.fi-ta-content-grid .fi-ta-record.fi-clickable:hover {
+    border-color: var(--line-strong);
+    background-color: var(--surface);
+}
+
+.fi-ta-table > thead,
+.fi-ta-table > thead > tr {
+    background-color: transparent;
+}
+
+.fi-ta-table > thead > tr > th {
+    background-color: var(--soft);
+}
+
+.fi-ta-header-cell {
+    color: var(--muted);
+    font-size: 0.8125rem;
+    font-weight: 500;
+}
+
+.fi-ta-row.fi-clickable:hover {
+    background-color: var(--soft);
+}
+
+.fi-ta-text-item {
+    color: var(--ink);
+}
+
+.fi-ta-empty-state {
+    padding-block: 3.5rem;
+    border-color: transparent !important;
+}
+
+.fi-ta-empty-state .fi-ta-empty-state-icon-bg {
+    border-radius: 1rem;
+    background-color: var(--tint);
+}
+
+.fi-ta-empty-state .fi-ta-empty-state-icon-bg .fi-icon {
+    color: var(--tint-ink);
+}
+
+.fi-ta-empty-state .fi-ta-empty-state-description {
+    color: var(--muted);
+    font-size: 0.875rem;
+    line-height: 1.7;
+}
+
+/* On phones each table row becomes a short card on a grid of six. Columns say where they
+   stand with these classes: "phone-lead" and "phone-end" share the first line, "phone-wide"
+   takes a line of its own, and the others follow under small labels, three to a line. */
+@media (max-width: 39.99rem) {
+    .fi-ta-table-stacked-header-row,
+    .fi-ta-header-toolbar .fi-ta-col-manager-dropdown {
+        display: none;
+    }
+
+    .fi-ta-table-stacked-on-mobile > tbody > tr.fi-ta-row {
+        display: grid;
+        grid-template-columns: repeat(6, minmax(0, 1fr));
+        gap: 0.625rem 0.5rem;
+        align-items: start;
+        padding: 0.875rem 1rem;
+    }
+
+    .fi-ta-table-stacked-on-mobile > tbody > tr.fi-ta-row > .fi-ta-cell {
+        order: 4;
+        grid-column: span 2;
+        padding: 0;
+    }
+
+    .fi-ta-table-stacked-on-mobile > tbody > tr.fi-ta-row > .fi-ta-cell > .fi-ta-cell-label {
+        padding-top: 0;
+        color: var(--muted);
+        font-size: 0.75rem;
+        font-weight: 400;
+        line-height: 1.5;
+    }
+
+    .fi-ta-table-stacked-on-mobile > tbody > tr.fi-ta-row > .fi-ta-cell:not(.phone-lead) .fi-ta-text-item {
+        font-size: 0.8125rem;
+    }
+
+    .fi-ta-table-stacked-on-mobile > tbody > tr.fi-ta-row > :is(.phone-lead, .phone-end, .phone-wide) > .fi-ta-cell-label,
+    .fi-ta-table-stacked-on-mobile > tbody > tr.fi-ta-row > .phone-end .fi-ta-placeholder {
+        display: none;
+    }
+
+    .fi-ta-table-stacked-on-mobile > tbody > tr.fi-ta-row > :is(.phone-lead, .phone-end),
+    .fi-ta-table-stacked-on-mobile > tbody > tr.fi-ta-row > .fi-ta-cell:has(> .fi-ta-actions) {
+        align-self: center;
+    }
+
+    .fi-ta-search-field .fi-input::placeholder {
+        font-size: 0.875rem;
+    }
+
+    .fi-ta .fi-pagination {
+        row-gap: 0.5rem;
+    }
+
+    .fi-ta .fi-pagination-overview {
+        display: block;
+        grid-column: 1 / -1;
+        grid-row: 1;
+        justify-self: center;
+    }
+
+    .fi-ta .fi-pagination > :not(.fi-pagination-overview) {
+        grid-row: 2;
+    }
+
+    .fi-ta-table-stacked-on-mobile > tbody > tr.fi-ta-row > .phone-lead {
+        order: 1;
+        grid-column: span 4;
+    }
+
+    .fi-ta-table-stacked-on-mobile > tbody > tr.fi-ta-row > .phone-end {
+        order: 2;
+        justify-self: end;
+        text-align: end;
+    }
+
+    .fi-ta-table-stacked-on-mobile > tbody > tr.fi-ta-row > .phone-end :is(.fi-ta-col, .fi-ta-text) {
+        justify-content: flex-end;
+        text-align: end;
+    }
+
+    .fi-ta-table-stacked-on-mobile > tbody > tr.fi-ta-row > .phone-wide {
+        order: 3;
+        grid-column: 1 / -1;
+    }
+
+    .fi-ta-table-stacked-on-mobile > tbody > tr.fi-ta-row > .phone-half {
+        grid-column: span 3;
+    }
+
+    .fi-ta-table-stacked-on-mobile > tbody > tr.fi-ta-row > .fi-ta-cell:has(> .fi-ta-actions) {
+        order: 5;
+        grid-column: span 2 / -1;
+        justify-self: end;
+        width: max-content;
+    }
+
+    .fi-ta-table-stacked-on-mobile > tbody > tr.fi-ta-row > .fi-ta-cell:has(> .fi-ta-actions:not(:has(> *))) {
+        display: none;
+    }
+}
+
+@media (max-width: 22rem) {
+    .fi-ta-filters-dropdown .fi-dropdown-trigger .fi-btn {
+        gap: 0;
+        padding-inline: 0.75rem;
+        font-size: 0;
+    }
+}
+
+/* --------------------------------------------------------------------------
+ * Buttons
+ * ----------------------------------------------------------------------- */
+.fi-btn {
+    min-height: 2.75rem;
+    padding-inline: 1rem;
+    font-weight: 600;
+    line-height: 1.4;
+}
+
+.fi-btn.fi-size-xs {
+    min-height: 2rem;
+    padding-inline: 0.75rem;
+}
+
+.fi-btn.fi-size-sm {
+    min-height: 2.5rem;
+    padding-inline: 0.875rem;
+}
+
+.fi-btn.fi-size-lg {
+    min-height: 3rem;
+    padding-inline: 1.25rem;
+    font-size: 0.9375rem;
+}
+
+.fi-btn.fi-size-xl {
+    min-height: 3.5rem;
+    padding-inline: 1.5rem;
+    font-size: 1.0625rem;
+}
+
+.fi-btn:not(.fi-color):not(.fi-outlined) {
+    background-color: var(--surface);
+    color: var(--ink);
+    box-shadow: inset 0 0 0 1px var(--line-strong);
+}
+
+.fi-btn:not(.fi-color):not(.fi-outlined):hover {
+    background-color: var(--soft);
+}
+
+.fi-btn:not(.fi-color) > .fi-icon {
+    color: var(--muted);
+}
+
+.fi-btn.fi-color-primary:not(.fi-outlined),
+.fi-btn.fi-color-success:not(.fi-outlined) {
+    --bg: var(--accent);
+    --hover-bg: var(--accent-hover);
+    --text: var(--accent-ink);
+    --hover-text: var(--accent-ink);
+    --dark-bg: var(--accent);
+    --dark-hover-bg: var(--accent-hover);
+    --dark-text: var(--accent-ink);
+    --dark-hover-text: var(--accent-ink);
+}
+
+.fi-btn.fi-color-danger:not(.fi-outlined) {
+    --bg: var(--bad-solid);
+    --hover-bg: #A92F26;
+    --text: #FFFFFF;
+    --hover-text: #FFFFFF;
+    --dark-bg: var(--bad-solid);
+    --dark-hover-bg: #A92F26;
+    --dark-text: #FFFFFF;
+    --dark-hover-text: #FFFFFF;
+}
+
+/* Links are taller than their words here, so the words stay in the middle. */
+.fi-link > .fi-link-label {
+    align-self: center;
+}
+
+/* --------------------------------------------------------------------------
+ * Forms
+ * ----------------------------------------------------------------------- */
+.fi-input-wrp {
+    min-height: 2.75rem;
+    align-items: center;
+}
+
+.fi-input-wrp .fi-input,
+.fi-input-wrp .fi-select-input,
+.fi-input-wrp .fi-select-input-btn {
+    font-size: 0.9375rem;
+}
+
+.fi-input::placeholder,
+.fi-input-wrp textarea::placeholder {
+    color: var(--gray-500) !important;
+}
+
+.dark .fi-input::placeholder,
+.dark .fi-input-wrp textarea::placeholder {
+    color: var(--gray-400) !important;
+}
+
+.fi-fo-field-label-content {
+    font-weight: 500;
+}
+
+/* A mistake that is being corrected steps back until the server has looked at the field again. */
+.fi-fo-field[data-corrected] :is(.fi-fo-field-wrp-error-message, .fi-fo-field-wrp-error-list) {
+    display: none;
+}
+
+.fi-fo-field[data-corrected] .fi-input-wrp.fi-invalid {
+    --tw-ring-color: var(--line-strong);
+}
+
+.fi-fo-field[data-corrected] .fi-input-wrp.fi-invalid:focus-within {
+    --tw-ring-color: var(--accent);
+}
+
+.fi-fo-field[data-corrected] :is(.fi-checkbox-input, .fi-radio-input).fi-invalid {
+    --tw-ring-color: var(--line-strong);
+}
+
+.fi-fo-field[data-corrected] :is(.fi-checkbox-input, .fi-radio-input).fi-invalid:checked {
+    background-color: var(--accent);
+}
+
+.fi-fo-field :is(.fi-fo-field-label-ctn, .fi-fo-field-label) {
+    align-items: center;
+}
+
+.fi-fo-field .fi-fo-field-label > .fi-checkbox-input {
+    margin-top: 0;
+}
+
+/* Choices that come with an explanation are rows to press, and the chosen one is tinted. */
+.fi-fo-radio:has(.fi-fo-radio-label-description),
+.fi-fo-checkbox-list-options:has(.fi-fo-checkbox-list-option-description) {
+    display: grid;
+    columns: auto;
+    gap: 0.625rem;
+    margin-top: 0;
+}
+
+.fi-fo-checkbox-list-options:has(.fi-fo-checkbox-list-option-description) {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+}
+
+.fi-fo-checkbox-list-options:has(.fi-fo-checkbox-list-option-description) .fi-fo-checkbox-list-option-ctn {
+    display: grid;
+    padding-top: 0;
+}
+
+:is(.fi-fo-radio-label, .fi-fo-checkbox-list-option):has(.fi-fo-radio-label-description, .fi-fo-checkbox-list-option-description) {
+    align-self: stretch;
+    align-items: flex-start;
+    margin: 0;
+    border: 1px solid var(--line-strong);
+    border-radius: 1rem;
+    padding: 0.75rem 1rem;
+    background-color: var(--surface);
+    cursor: pointer;
+    transition: background-color 150ms, border-color 150ms;
+}
+
+:is(.fi-fo-radio-label, .fi-fo-checkbox-list-option):has(.fi-fo-radio-label-description, .fi-fo-checkbox-list-option-description):hover {
+    background-color: var(--soft);
+}
+
+:is(.fi-fo-radio-label, .fi-fo-checkbox-list-option):has(.fi-fo-radio-label-description, .fi-fo-checkbox-list-option-description):has(:checked) {
+    border-color: var(--accent);
+    background-color: var(--tint);
+}
+
+:is(.fi-fo-radio-label-description, .fi-fo-checkbox-list-option-description) {
+    color: var(--muted);
+}
+
+/* Keeps the place of the logo while its picker loads, so the page below it does not jump. */
+.fi-fo-file-upload-avatar {
+    min-height: 8rem;
+}
+
+/* The logo picture speaks for itself: no file name and size over it. */
+.fi-fo-file-upload-avatar .filepond--file-info,
+.fi-fo-file-upload-avatar .filepond--image-preview-overlay {
+    display: none;
+}
+
+/* --------------------------------------------------------------------------
+ * Badges, tabs and lists
+ * ----------------------------------------------------------------------- */
+.fi-badge {
+    border-radius: 999px;
+    padding-inline: 0.625rem;
     box-shadow: none;
 }
 
-/* Login card sits on the cream canvas with the same soft shadow as the sections. */
-.fi-simple-main {
-    border-radius: 1.5rem;
-    box-shadow: 0 0 0 1px rgb(28 25 23 / 0.06), 0 24px 48px -32px rgb(28 25 23 / 0.35);
+.fi-badge.fi-color-success,
+.fi-badge.fi-color-primary {
+    background-color: var(--tint);
+    --text: var(--tint-ink);
+    --dark-text: var(--tint-ink);
 }
 
-/*
- * 44px minimum tap targets on phones, for the controls Filament renders:
- * topbar and user menu, the sidebar toggle and sidebar items, the sidebar
- * group headings and their collapse controls, icon buttons, buttons and inputs.
- */
+.fi-badge.fi-color-warning {
+    background-color: var(--warn);
+    --text: var(--warn-ink);
+    --dark-text: var(--warn-ink);
+}
+
+.fi-badge.fi-color-danger {
+    background-color: var(--bad);
+    --text: var(--bad-ink);
+    --dark-text: var(--bad-ink);
+}
+
+.fi-badge.fi-color-info {
+    background-color: var(--info);
+    --text: var(--info-ink);
+    --dark-text: var(--info-ink);
+}
+
+.fi-dropdown-panel {
+    border: 1px solid var(--line);
+    background-color: var(--surface);
+    box-shadow: 0 2px 6px rgb(var(--shade) / 0.05), 0 24px 48px -28px rgb(var(--shade) / 0.42);
+}
+
+.fi-dropdown-list-item {
+    min-height: 2.5rem;
+}
+
+.fi-tabs:not(.fi-contained) {
+    border: 1px solid var(--line);
+    background-color: var(--surface);
+    box-shadow: none;
+}
+
+.fi-tabs-item {
+    min-height: 2.5rem;
+}
+
+.fi-tabs-item.fi-active {
+    background-color: var(--tint);
+}
+
+.fi-tabs-item.fi-active .fi-tabs-item-label {
+    color: var(--tint-ink);
+    font-weight: 600;
+}
+
+/* --------------------------------------------------------------------------
+ * Dialogs: centred on wide screens, a sheet from the bottom on phones
+ * ----------------------------------------------------------------------- */
+.fi-modal > .fi-modal-window-ctn > .fi-modal-window {
+    background-color: var(--surface);
+    box-shadow: 0 24px 64px -24px rgb(var(--shade) / 0.5);
+}
+
+.fi-modal > .fi-modal-window-ctn > .fi-modal-window .fi-modal-heading {
+    color: var(--ink);
+    font-size: 1.125rem;
+    line-height: 1.5;
+}
+
+.fi-modal > .fi-modal-window-ctn > .fi-modal-window .fi-modal-description {
+    color: var(--muted);
+    line-height: 1.7;
+}
+
+/* The main button comes first in every window. Questions are written with it last. */
+.fi-modal .fi-modal-footer.fi-align-center .fi-modal-footer-actions > :last-child {
+    order: -1;
+}
+
 @media (max-width: 40rem) {
-    /* Room for the bottom navigation so the last item is never hidden behind it. */
-    .fi-main {
-        padding-bottom: 6rem;
+    .fi-modal:not(.fi-modal-slide-over):not(.fi-width-screen) > .fi-modal-window-ctn {
+        grid-template-rows: 1fr auto;
+        padding: 2rem 0 0;
     }
 
-    /* Filament hides the brand in the topbar below desktop width. Keep the mark on phones. */
-    .fi-topbar-start {
-        display: flex;
-        margin-inline-end: 0.75rem;
+    .fi-modal:not(.fi-modal-slide-over):not(.fi-width-screen) > .fi-modal-window-ctn > .fi-modal-window {
+        max-width: 100%;
+        border-end-start-radius: 0;
+        border-end-end-radius: 0;
+        padding-bottom: env(safe-area-inset-bottom);
     }
 
-    .fi-topbar-start .fi-logo {
-        margin-inline-start: 0;
+    .fi-modal .fi-modal-footer-actions {
+        display: grid;
+        grid-template-columns: 1fr;
+        gap: 0.625rem;
     }
 
-    /* Checkbox options (for example the plan features) need full-size tap targets on phones. */
+    .fi-modal .fi-modal-footer-actions .fi-btn {
+        width: 100%;
+        min-height: 3rem;
+        font-size: 1rem;
+    }
+}
+
+/* A switch is drawn 24px high; the area that reacts to a finger is 44px. */
+.fi-toggle::after {
+    position: absolute;
+    inset: -0.75rem -0.125rem;
+    content: '';
+}
+
+/* --------------------------------------------------------------------------
+ * Notifications
+ * ----------------------------------------------------------------------- */
+/* Centred over the page, not over the page and its menu. */
+@media (min-width: 64rem) {
+    .fi-body-has-navigation .fi-no {
+        inset-inline-start: 18.5rem;
+    }
+}
+
+.fi-no-notification {
+    border: 1px solid var(--line);
+    border-radius: var(--radius-card);
+    background-color: var(--surface);
+}
+
+.fi-no-notification .fi-no-notification-title {
+    color: var(--ink);
+    font-weight: 600;
+}
+
+.fi-no-notification .fi-no-notification-body {
+    color: var(--muted);
+    line-height: 1.7;
+}
+
+/* --------------------------------------------------------------------------
+ * Sign-in, sign-up and invitation pages: the form beside a brand panel
+ * ----------------------------------------------------------------------- */
+.fi-simple-layout {
+    background-color: var(--surface);
+}
+
+.fi-simple-layout > .auth-bar {
+    width: 100%;
+}
+
+/* A signed-in person also has their menu at the end of the bar. */
+.fi-simple-layout-header {
+    height: 4.75rem;
+}
+
+.fi-simple-layout-header .fi-user-menu-trigger {
+    display: grid;
+    width: 2.75rem;
+    height: 2.75rem;
+    place-items: center;
+}
+
+.fi-simple-layout:has(> .fi-simple-layout-header) > .auth-bar {
+    padding-inline-end: 5rem;
+}
+
+.fi-simple-main {
+    margin-block: 1rem 2.5rem;
+    max-width: 27rem !important;
+    border-radius: 0;
+    background-color: transparent;
+    padding: 1.5rem 1.25rem;
+    box-shadow: none;
+}
+
+.fi-simple-header .fi-logo {
+    display: none;
+}
+
+.fi-simple-header-heading {
+    color: var(--ink);
+    font-size: 1.625rem;
+    line-height: 1.4;
+}
+
+.fi-simple-header-subheading {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    column-gap: 0.375rem;
+    color: var(--muted);
+    font-size: 0.9375rem;
+}
+
+.fi-simple-header-subheading .fi-link {
+    min-height: 2.75rem;
+}
+
+.fi-simple-main .fi-btn {
+    min-height: 3.125rem;
+    font-size: 1rem;
+}
+
+.fi-simple-main .fi-input-wrp {
+    min-height: 3rem;
+}
+
+@media (max-width: 39.99rem) {
+    .fi-simple-main-ctn {
+        align-items: flex-start;
+    }
+}
+
+/* Pages with nothing beside the form: the admin's sign-in is one card in the middle. */
+.fi-simple-layout:not(:has(.auth-aside)) {
+    background-color: var(--canvas);
+}
+
+@media (min-width: 40rem) {
+    .fi-simple-layout:not(:has(.auth-aside, .fi-section)) .fi-simple-main {
+        max-width: 28rem !important;
+        padding: 2.25rem 2.5rem 2.5rem;
+        border: 1px solid var(--line);
+        border-radius: var(--radius-panel);
+        background-color: var(--surface);
+    }
+}
+
+/* The account page: cards on the canvas, read from the start edge like the panel. */
+.fi-simple-layout:has(.fi-section) > .fi-simple-main-ctn {
+    align-items: flex-start;
+}
+
+.fi-simple-layout:has(.fi-section) .fi-simple-main {
+    max-width: 40rem !important;
+}
+
+.fi-simple-layout:has(.fi-section) .fi-simple-header {
+    align-items: flex-start;
+    text-align: start;
+}
+
+.fi-simple-layout:has(.fi-section) .fi-simple-header-subheading {
+    justify-content: flex-start;
+}
+
+@media (min-width: 64rem) {
+    .fi-simple-layout:has(.auth-aside) > .fi-simple-layout-header {
+        position: static;
+        z-index: 1;
+        grid-column: 1;
+        grid-row: 1;
+        justify-self: end;
+        padding-inline-end: 2rem;
+    }
+
+    .fi-simple-layout:has(.auth-aside) {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+        grid-template-rows: auto minmax(0, 1fr);
+        align-items: stretch;
+    }
+
+    .fi-simple-layout > .auth-aside {
+        grid-column: 2;
+        grid-row: 1 / span 2;
+    }
+
+    .fi-simple-layout > .auth-bar {
+        grid-column: 1;
+        grid-row: 1;
+    }
+
+    .fi-simple-layout:has(.auth-aside) > .fi-simple-main-ctn {
+        grid-column: 1;
+        grid-row: 2;
+    }
+}
+
+/* --------------------------------------------------------------------------
+ * Phones: room for the bottom bar, and touch targets of at least 44px
+ * ----------------------------------------------------------------------- */
+@media (max-width: 63.99rem) {
+    .fi-body-has-navigation .fi-main {
+        padding-bottom: calc(5.5rem + env(safe-area-inset-bottom));
+    }
+
+    .fi-page-header-main-ctn {
+        padding-block: 1rem 1.5rem;
+    }
+
+    .fi-btn.fi-size-sm,
+    .fi-btn.fi-size-xs,
+    .fi-icon-btn,
+    .fi-dropdown-list-item,
+    .fi-tabs-item,
+    .fi-link:is(a, button),
+    .fi-ta-header-cell-sort-btn,
+    .fi-pagination-item-btn {
+        min-height: 2.75rem;
+    }
+
+    .fi-icon-btn {
+        min-width: 2.75rem;
+    }
+
+    .fi-link:is(a, button) {
+        min-width: 2.75rem;
+        justify-content: center;
+    }
+
+    .fi-input-wrp .fi-input,
+    .fi-input-wrp .fi-select-input,
+    .fi-input-wrp .fi-select-input-btn,
+    .fi-input-wrp textarea {
+        /* 16px stops iPhones from zooming in when the field gets focus. */
+        font-size: 1rem;
+    }
+
     .fi-fo-checkbox-list-option {
         min-height: 2.75rem;
         align-items: center;
     }
 
-    .fi-fo-checkbox-list-option .fi-checkbox-input {
-        width: 1.25rem;
-        height: 1.25rem;
+    .fi-fo-checkbox-list-option .fi-checkbox-input,
+    .fi-fo-field .fi-checkbox-input {
+        width: 1.375rem;
+        height: 1.375rem;
     }
+}
 
-    /* Stat tiles in two columns: smaller numbers keep each tile compact. */
-    .fi-wi-stats-overview-stat {
-        padding: 1rem;
-    }
-
-    .fi-wi-stats-overview-stat-value {
-        font-size: 1.5rem;
-        line-height: 2rem;
-    }
-
-    /* Row actions such as "عرض" stay on one line inside narrow tables. */
-    .fi-ta-actions a,
-    .fi-ta-actions button {
-        white-space: nowrap;
-    }
-
-    .fi-btn,
-    .fi-input,
-    .fi-icon-btn,
-    .fi-topbar-item-btn,
-    .fi-user-menu-trigger,
-    .fi-sidebar-item-btn,
-    .fi-sidebar-group-btn,
-    .fi-sidebar-group-collapse-btn,
-    .fi-sidebar-group-dropdown-trigger-btn {
-        min-height: 2.75rem;
-        min-width: 2.75rem;
-    }
-
-    /* Brand link in the topbar, table row actions (Edit, View) and table column sort buttons. */
-    .fi-topbar a,
-    a:has(> .fi-logo),
-    .fi-ta-actions a.fi-link,
-    .fi-ta-actions button.fi-link,
-    .fi-ta-header-cell-sort-btn {
-        display: inline-flex;
-        align-items: center;
-        min-height: 2.75rem;
-        min-width: 2.75rem;
+@media (prefers-reduced-motion: reduce) {
+    .fi-body *,
+    .fi-body *::before,
+    .fi-body *::after {
+        animation-duration: 0.01ms !important;
+        transition-duration: 0.01ms !important;
     }
 }

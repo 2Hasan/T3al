@@ -8,6 +8,7 @@ use App\Support\GoogleWallet;
 use Spatie\LaravelMobilePass\Builders\Google\LoyaltyPassBuilder;
 use Spatie\LaravelMobilePass\Builders\Google\LoyaltyPassClass;
 use Spatie\LaravelMobilePass\Enums\BarcodeType;
+use Spatie\LaravelMobilePass\Enums\Platform;
 use Spatie\LaravelMobilePass\Models\MobilePass;
 
 /**
@@ -22,7 +23,7 @@ class SyncGoogleWalletPass
      */
     public function create(LoyaltyCard $card): MobilePass
     {
-        $existingPass = $card->firstGooglePass();
+        $existingPass = $card->walletPass(Platform::Google);
 
         if ($existingPass !== null) {
             return $existingPass;
@@ -56,7 +57,7 @@ class SyncGoogleWalletPass
      */
     public function refresh(LoyaltyCard $card): void
     {
-        $pass = $card->firstGooglePass();
+        $pass = $card->walletPass(Platform::Google);
 
         if ($pass === null) {
             return;

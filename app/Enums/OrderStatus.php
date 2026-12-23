@@ -7,6 +7,7 @@ enum OrderStatus: string
     case Preparing = 'preparing';
     case Ready = 'ready';
     case Collected = 'collected';
+    case Cancelled = 'cancelled';
 
     public function label(): string
     {
@@ -19,6 +20,7 @@ enum OrderStatus: string
             self::Preparing => 'warning',
             self::Ready => 'success',
             self::Collected => 'gray',
+            self::Cancelled => 'danger',
         };
     }
 }

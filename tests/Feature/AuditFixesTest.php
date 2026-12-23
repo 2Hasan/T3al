@@ -5,13 +5,12 @@ namespace Tests\Feature;
 use App\Enums\MerchantRole;
 use App\Filament\Pages\ScanCard;
 use App\Filament\Pages\Team;
-use App\Filament\Resources\LoyaltyCards\LoyaltyCardResource;
+use App\Filament\Resources\LoyaltyCards\Pages\ViewLoyaltyCard;
 use App\Models\AppSetting;
 use App\Models\LoyaltyCard;
 use App\Models\LoyaltyProgram;
 use App\Models\Merchant;
 use App\Models\User;
-use Filament\Facades\Filament;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\RateLimiter;
@@ -21,21 +20,6 @@ use Tests\TestCase;
 class AuditFixesTest extends TestCase
 {
     use RefreshDatabase;
-
-    private function memberOf(Merchant $merchant, MerchantRole $role): User
-    {
-        $user = User::factory()->create();
-        $merchant->users()->attach($user, ['role' => $role->value]);
-
-        return $user;
-    }
-
-    private function actingInPanel(User $user, Merchant $merchant): void
-    {
-        $this->actingAs($user);
-        Filament::setCurrentPanel('merchant');
-        Filament::setTenant($merchant);
-    }
 
     public function test_responses_carry_the_security_headers(): void
     {
@@ -67,15 +51,13 @@ class AuditFixesTest extends TestCase
 
     public function test_the_owner_can_renew_a_card_link_and_the_old_link_stops_working(): void
     {
-        $shop = Merchant::factory()->create();
-        $program = LoyaltyProgram::factory()->create(['merchant_id' => $shop->id]);
-        $card = LoyaltyCard::factory()->create(['merchant_id' => $shop->id, 'loyalty_program_id' => $program->id]);
+        $card = LoyaltyCard::factory()->create();
         $oldCode = $card->code;
-        $owner = $this->memberOf($shop, MerchantRole::Owner);
-        $this->actingInPanel($owner, $shop);
+        $this->actingAsOwnerOf($card->merchant);
 
-        $this->assertTrue(LoyaltyCardResource::ownerCanRotate());
-        $card->rotateCode();
+        Livewire::test(ViewLoyaltyCard::class, ['record' => $oldCode])
+            ->callAction('rotateLink')
+            ->assertHasNoActionErrors();
 
         $this->get("/c/{$oldCode}")->assertNotFound();
         $this->get('/c/'.$card->fresh()->code)->assertOk();
@@ -83,11 +65,13 @@ class AuditFixesTest extends TestCase
 
     public function test_staff_cannot_renew_a_card_link(): void
     {
-        $shop = Merchant::factory()->create();
-        $staff = $this->memberOf($shop, MerchantRole::Staff);
-        $this->actingInPanel($staff, $shop);
+        $card = LoyaltyCard::factory()->create();
+        $code = $card->code;
+        $this->actingAsStaffOf($card->merchant);
 
-        $this->assertFalse(LoyaltyCardResource::ownerCanRotate());
+        Livewire::test(ViewLoyaltyCard::class, ['record' => $code])->assertForbidden();
+
+        $this->assertSame($code, $card->refresh()->code);
     }
 
     public function test_card_lookups_are_limited_per_staff_member(): void
@@ -121,5 +105,17 @@ class AuditFixesTest extends TestCase
         }
 
         $this->get("/c/{$card->code}")->assertStatus(429);
+    }
+
+    public function test_customers_who_share_an_address_do_not_block_each_other(): void
+    {
+        $program = LoyaltyProgram::factory()->create();
+        $cards = LoyaltyCard::factory()->count(3)->create(['merchant_id' => $program->merchant_id, 'loyalty_program_id' => $program->id]);
+
+        foreach ($cards as $card) {
+            for ($i = 0; $i < 25; $i++) {
+                $this->get("/c/{$card->code}")->assertOk();
+            }
+        }
     }
 }

@@ -39,6 +39,8 @@ class AddStamp
             $added = $quantity + $offer['bonus'];
             $total = $locked->stamps + $added;
 
+            $before = $locked->balanceSnapshot();
+
             $locked->update([
                 'stamps' => $total % $required,
                 'rewards_available' => $locked->rewards_available + intdiv($total, $required),
@@ -52,6 +54,8 @@ class AddStamp
                 'user_id' => $staff->id,
                 'type' => CardActivityType::Stamp,
                 'quantity' => $added,
+                'bonus' => $offer['bonus'],
+                'card_before' => $before,
             ]);
 
             return $locked;

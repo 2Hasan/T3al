@@ -2,70 +2,69 @@
 
 namespace App\Providers\Filament;
 
+use App\Enums\PanelSection;
+use App\Filament\Pages\Auth\Login;
+use App\Filament\Pages\Auth\Register;
+use App\Filament\Pages\Auth\RequestPasswordReset;
+use App\Filament\Pages\Auth\ResetPassword;
+use App\Filament\Pages\Tenancy\EditShop;
 use App\Filament\Pages\Tenancy\RegisterMerchant;
-use App\Filament\Widgets\LoyaltyStats;
-use App\Filament\Widgets\PanelHero;
-use App\Filament\Widgets\QuickActions;
-use App\Filament\Widgets\TodayActivity;
+use App\Filament\Resources\LoyaltyCards\LoyaltyCardResource;
+use App\Filament\Resources\LoyaltyCards\Pages\ViewLoyaltyCard;
+use App\Filament\Resources\LoyaltyPrograms\LoyaltyProgramResource;
+use App\Filament\Resources\LoyaltyPrograms\Pages\CreateLoyaltyProgram;
+use App\Filament\Resources\LoyaltyPrograms\Pages\EditLoyaltyProgram;
 use App\Models\Merchant;
-use App\Support\Brand;
-use App\Support\InitialsAvatarProvider;
-use Filament\FontProviders\GoogleFontProvider;
-use Filament\Http\Middleware\Authenticate;
-use Filament\Http\Middleware\AuthenticateSession;
-use Filament\Http\Middleware\DisableBladeIconComponents;
-use Filament\Http\Middleware\DispatchServingFilamentEvent;
-use Filament\Pages\Dashboard;
+use Filament\Facades\Filament;
+use Filament\Navigation\NavigationItem;
 use Filament\Panel;
-use Filament\PanelProvider;
-use Illuminate\Cookie\Middleware\AddQueuedCookiesToResponse;
-use Illuminate\Cookie\Middleware\EncryptCookies;
-use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
-use Illuminate\Routing\Middleware\SubstituteBindings;
-use Illuminate\Session\Middleware\StartSession;
-use Illuminate\View\Middleware\ShareErrorsFromSession;
+use Filament\Support\Icons\Heroicon;
+use Filament\View\PanelsRenderHook;
+use Illuminate\Contracts\View\View;
 
 /**
- * The shop panel: owners and cashiers. Served on its own subdomain in production,
- * or at /app locally.
+ * The shop panel: owners and cashiers. Served at /app, or on its own subdomain when one
+ * is configured.
  */
-class MerchantPanelProvider extends PanelProvider
+class MerchantPanelProvider extends BrandedPanelProvider
 {
     public function panel(Panel $panel): Panel
     {
-        return $panel
+        $panel = $this->branded($panel)
             ->default()
             ->id('merchant')
             ->path('app')
             ->domain(config('t3al.domains.panel') ?: null)
             ->brandName('T3al')
-            ->brandLogo(view('filament.brand'))
-            ->brandLogoHeight('2.25rem')
-            ->defaultAvatarProvider(InitialsAvatarProvider::class)
-            ->font('Inter', url: Brand::FONTS_URL, provider: GoogleFontProvider::class)
-            ->viteTheme('resources/css/filament/theme.css')
-            ->login()
-            ->registration()
-            ->passwordReset()
-            ->profile()
+            ->brandLogo(fn (): View => view('filament.brand'))
+            ->login(Login::class)
+            ->registration(Register::class)
+            ->passwordReset(RequestPasswordReset::class, ResetPassword::class)
             ->tenant(Merchant::class, slugAttribute: 'slug')
             ->tenantRegistration(RegisterMerchant::class)
-            ->colors(['primary' => Brand::PANEL_PRIMARY, 'danger' => Brand::PANEL_DANGER, 'success' => Brand::PANEL_SUCCESS])
+            ->tenantProfile(EditShop::class)
+            ->navigationItems([
+                NavigationItem::make('shop-settings')
+                    ->label(fn (): string => __('app.shop_settings'))
+                    ->group(PanelSection::Shop)
+                    ->icon(Heroicon::OutlinedCog6Tooth)
+                    ->sort(5)
+                    ->url(fn (): string => EditShop::getUrl())
+                    ->isActiveWhen(fn (): bool => request()->routeIs(EditShop::getRouteName()))
+                    ->visible(fn (): bool => EditShop::canView(Filament::getTenant())),
+            ])
             ->discoverResources(in: app_path('Filament/Resources'), for: 'App\Filament\Resources')
             ->discoverPages(in: app_path('Filament/Pages'), for: 'App\Filament\Pages')
-            ->pages([Dashboard::class])
-            ->widgets([PanelHero::class, QuickActions::class, LoyaltyStats::class, TodayActivity::class])
-            ->middleware([
-                EncryptCookies::class,
-                AddQueuedCookiesToResponse::class,
-                StartSession::class,
-                AuthenticateSession::class,
-                ShareErrorsFromSession::class,
-                PreventRequestForgery::class,
-                SubstituteBindings::class,
-                DisableBladeIconComponents::class,
-                DispatchServingFilamentEvent::class,
-            ])
-            ->authMiddleware([Authenticate::class]);
+            ->renderHook(
+                PanelsRenderHook::SIMPLE_LAYOUT_END,
+                fn (): View => view('filament.auth-aside'),
+                scopes: [Login::class, Register::class, RequestPasswordReset::class, ResetPassword::class, RegisterMerchant::class],
+            );
+
+        return $this->withBackLinks($panel, [
+            ViewLoyaltyCard::class => LoyaltyCardResource::class,
+            CreateLoyaltyProgram::class => LoyaltyProgramResource::class,
+            EditLoyaltyProgram::class => LoyaltyProgramResource::class,
+        ]);
     }
 }

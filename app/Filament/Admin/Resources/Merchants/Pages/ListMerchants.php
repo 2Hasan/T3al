@@ -8,4 +8,9 @@ use Filament\Resources\Pages\ListRecords;
 class ListMerchants extends ListRecords
 {
     protected static string $resource = MerchantResource::class;
+
+    public function getSubheading(): string
+    {
+        return __('app.shops_subtitle');
+    }
 }

@@ -4,12 +4,16 @@ namespace Tests\Feature;
 
 use App\Actions\AddStamp;
 use App\Actions\IssueLoyaltyCard;
+use App\Actions\RenewCardLink;
 use App\Models\LoyaltyCard;
 use App\Models\LoyaltyProgram;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Client\Factory as HttpClient;
 use Illuminate\Http\Client\Request;
+use Illuminate\Support\Facades\Exceptions;
 use Illuminate\Support\Facades\Http;
+use Spatie\LaravelMobilePass\Enums\Platform;
 use Tests\TestCase;
 
 class GoogleWalletTest extends TestCase
@@ -38,6 +42,16 @@ class GoogleWalletTest extends TestCase
         cache()->put('mobile-pass.google.access-token', 'test-token', 3600);
         Http::preventStrayRequests();
         Http::fake(['walletobjects.googleapis.com/*' => Http::response(['id' => 'ok'])]);
+    }
+
+    /**
+     * The first fake that matches an address answers, so a new client is needed to change the answer.
+     */
+    private function googleIsDown(): void
+    {
+        Http::swap(new HttpClient);
+        Http::preventStrayRequests();
+        Http::fake(['walletobjects.googleapis.com/*' => Http::response(['error' => 'down'], 500)]);
     }
 
     public function test_the_card_page_shows_the_google_button_only_when_google_is_configured(): void
@@ -117,11 +131,48 @@ class GoogleWalletTest extends TestCase
     {
         $card = app(IssueLoyaltyCard::class)->handle(LoyaltyProgram::factory()->create(), 'Ali', '36000003');
         $this->get(route('cards.google', $card));
-        Http::fake(['walletobjects.googleapis.com/*' => Http::response(['error' => 'down'], 500)]);
+        Exceptions::fake();
+        $this->googleIsDown();
 
         $card = app(AddStamp::class)->handle($card, User::factory()->create());
 
         $this->assertSame(1, $card->refresh()->stamps);
+        Exceptions::assertReportedCount(1);
+    }
+
+    public function test_a_renewed_link_expires_the_old_wallet_cards_and_new_ones_carry_the_new_code(): void
+    {
+        $card = app(IssueLoyaltyCard::class)->handle(LoyaltyProgram::factory()->create(), 'Ali', '36000005');
+        $this->get(route('cards.google', $card));
+        $oldCode = $card->code;
+
+        app(RenewCardLink::class)->handle($card);
+
+        Http::assertSent(fn (Request $request) => $request->method() === 'PATCH'
+            && str_contains($request->url(), "-card-{$oldCode}")
+            && $request['state'] === 'EXPIRED');
+        $this->assertNotSame($oldCode, $card->code);
+        $this->assertNull($card->walletPass(Platform::Google));
+        $this->assertStringContainsString($card->code, json_encode($card->walletPass(Platform::Apple)->content));
+
+        $this->get(route('cards.google', $card))->assertRedirectContains('https://pay.google.com/gp/v/save/');
+
+        $this->assertSame($card->code, $card->walletPass(Platform::Google)->content['googleObjectPayload']['barcode']['value']);
+    }
+
+    public function test_a_google_outage_does_not_keep_the_old_code_working(): void
+    {
+        $card = app(IssueLoyaltyCard::class)->handle(LoyaltyProgram::factory()->create(), 'Ali', '36000006');
+        $this->get(route('cards.google', $card));
+        $oldCode = $card->code;
+        Exceptions::fake();
+        $this->googleIsDown();
+
+        app(RenewCardLink::class)->handle($card);
+
+        Exceptions::assertReportedCount(1);
+        $this->assertNull($card->walletPass(Platform::Google));
+        $this->get(route('cards.show', $oldCode))->assertNotFound();
     }
 
     public function test_cards_issued_without_google_never_call_the_google_api(): void
