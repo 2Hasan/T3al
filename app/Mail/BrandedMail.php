@@ -2,6 +2,7 @@
 
 namespace App\Mail;
 
+use App\Support\Brand;
 use App\Support\SiteAddress;
 use Illuminate\Bus\Queueable;
 use Illuminate\Mail\Mailable;
@@ -44,7 +45,7 @@ abstract class BrandedMail extends Mailable
             view: 'emails.message',
             text: 'emails.message-text',
             with: [
-                'logo' => SiteAddress::inMessages(fn (): string => asset('icons/icon-192.png')),
+                'logo' => SiteAddress::inMessages(fn (): string => Brand::picture('icons/icon-192.png')),
                 'heading' => $this->heading(),
                 'lines' => $this->lines(),
                 'action' => $this->action(),

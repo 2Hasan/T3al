@@ -35,8 +35,8 @@ abstract class BrandedPanelProvider extends PanelProvider
     protected function branded(Panel $panel): Panel
     {
         return $panel
-            ->brandLogoHeight('2.25rem')
-            ->favicon(asset('favicon.svg'))
+            ->brandLogoHeight('2.75rem')
+            ->favicon(Brand::picture('favicon.svg'))
             ->defaultAvatarProvider(InitialsAvatarProvider::class)
             ->font(Brand::FONT, provider: LocalFontProvider::class)
             ->colors(Brand::panelColors())

@@ -4,7 +4,7 @@
 @endphp
 
 <header class="auth-bar flex items-center justify-between gap-3 px-5 py-4 sm:px-8">
-    <a href="{{ $user ? filament()->getUrl() : route('home') }}" class="flex min-h-11 items-center text-ink">
+    <a href="{{ $user ? filament()->getUrl() : route('home') }}" class="flex min-h-11 items-center">
         <x-brand-lockup />
         <span class="sr-only">{{ $user ? __('app.back_to_panel') : __('app.back_to_home') }}</span>
     </a>

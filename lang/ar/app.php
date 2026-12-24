@@ -84,6 +84,7 @@ return [
     'nav_profile' => 'حسابي',
     'nav_login' => 'تسجيل الدخول',
     'nav_dashboard' => 'لوحة التحكم',
+    'brand' => 'تعال',
     'admin_panel' => 'لوحة الإدارة',
     'back_to_home' => 'العودة إلى الصفحة الرئيسية',
     'back_to_panel' => 'العودة إلى لوحة التحكم',

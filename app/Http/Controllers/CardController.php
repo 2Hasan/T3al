@@ -7,6 +7,7 @@ use App\Actions\SyncGoogleWalletPass;
 use App\Enums\OrderStatus;
 use App\Models\LoyaltyCard;
 use App\Support\AppleWallet;
+use App\Support\Brand;
 use App\Support\GoogleWallet;
 use App\Support\StampOffers;
 use App\Support\WebPush;
@@ -72,9 +73,9 @@ class CardController extends Controller
             'background_color' => '#F3F8F5',
             'theme_color' => '#F3F8F5',
             'icons' => [
-                ['src' => asset('icons/icon-192.png'), 'sizes' => '192x192', 'type' => 'image/png', 'purpose' => 'any'],
-                ['src' => asset('icons/icon-512.png'), 'sizes' => '512x512', 'type' => 'image/png', 'purpose' => 'any'],
-                ['src' => asset('icons/maskable-512.png'), 'sizes' => '512x512', 'type' => 'image/png', 'purpose' => 'maskable'],
+                ['src' => Brand::picture('icons/icon-192.png'), 'sizes' => '192x192', 'type' => 'image/png', 'purpose' => 'any'],
+                ['src' => Brand::picture('icons/icon-512.png'), 'sizes' => '512x512', 'type' => 'image/png', 'purpose' => 'any'],
+                ['src' => Brand::picture('icons/maskable-512.png'), 'sizes' => '512x512', 'type' => 'image/png', 'purpose' => 'maskable'],
             ],
         ], headers: ['Content-Type' => 'application/manifest+json']);
     }

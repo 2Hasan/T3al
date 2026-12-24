@@ -22,7 +22,7 @@ class GoogleWallet
         }
 
         if (str_starts_with((string) config('app.url'), 'https://')) {
-            return asset('wallet/logo.png');
+            return Brand::picture('wallet/logo.png');
         }
 
         throw new RuntimeException(

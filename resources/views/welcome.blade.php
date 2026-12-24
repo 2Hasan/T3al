@@ -1,7 +1,7 @@
 @php
     $title = 'T3al · '.__('app.hero_title');
     $description = __('app.hero_text');
-    $image = asset('icons/share-'.app()->getLocale().'.png');
+    $image = \App\Support\Brand::picture('icons/share-'.app()->getLocale().'.png');
 @endphp
 <!DOCTYPE html>
 <html lang="{{ app()->getLocale() }}" dir="{{ app()->getLocale() === 'ar' ? 'rtl' : 'ltr' }}">

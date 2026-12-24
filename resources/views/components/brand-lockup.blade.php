@@ -1,11 +1,11 @@
-@props(['label' => null, 'markClass' => 'size-9'])
+@props(['label' => null])
 
-<span {{ $attributes->merge(['class' => 'inline-flex items-center gap-2.5']) }} dir="ltr">
-    <x-brand-mark :class="$markClass" />
-    <span class="flex flex-col leading-none">
-        <span class="text-xl font-bold tracking-tight">T3al</span>
+<span {{ $attributes->merge(['class' => 'inline-flex items-center gap-2.5']) }}>
+    <x-brand-mark class="size-9" />
+    <span class="flex flex-col items-start gap-1.5">
+        <x-brand-word :class="filled($label) ? 'h-4.5' : 'h-5.75'" />
         @if (filled($label))
-            <span class="mt-1 text-xs font-medium opacity-75">{{ $label }}</span>
+            <span class="text-xs leading-none font-medium text-muted">{{ $label }}</span>
         @endif
     </span>
 </span>

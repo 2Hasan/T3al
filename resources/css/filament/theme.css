@@ -80,9 +80,9 @@
 }
 
 .fi-sidebar .fi-sidebar-header .fi-logo {
-    height: auto !important;
+    display: flex;
+    align-items: center;
     margin-inline-start: 0;
-    color: var(--ink);
 }
 
 .fi-sidebar-nav {

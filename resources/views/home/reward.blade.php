@@ -6,7 +6,7 @@
 
         <div class="flex justify-center gap-2.5 sm:gap-4" aria-hidden="true">
             @foreach (range(1, $plans->isNotEmpty() ? 4 : 3) as $stamp)
-                <span class="stamp-slot size-12 border-mint-700 sm:size-16" style="--d: {{ $loop->index * 140 }}ms"><x-brand-mark class="size-full" /></span>
+                <span class="stamp-slot size-12 border-mint-700 sm:size-16" style="--d: {{ $loop->index * 140 }}ms"><x-brand-mark round class="size-full" /></span>
             @endforeach
             <span class="stamp-slot size-12 border-mint-700 sm:size-16" style="--d: 640ms">
                 <span class="flex size-full items-center justify-center rounded-full bg-mint-950 text-mint-200">@svg('heroicon-s-gift', 'size-1/2')</span>

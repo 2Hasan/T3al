@@ -20,13 +20,14 @@
         <meta name="robots" content="noindex">
         <meta name="color-scheme" content="light">
         <title>{{ $title }} · T3al</title>
-        <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+        <link rel="icon" href="{{ \App\Support\Brand::picture('favicon.svg') }}" type="image/svg+xml">
         <style>
             * { box-sizing: border-box; margin: 0; }
             body { display: flex; min-height: 100vh; min-height: 100dvh; align-items: center; justify-content: center; padding: 1.5rem; background: #F3F8F5; color: #12261D; font-family: 'Readex Pro', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Tahoma, sans-serif; line-height: 1.6; -webkit-font-smoothing: antialiased; }
             main { width: 100%; max-width: 27rem; padding: 2.5rem 1.75rem; border: 1px solid #DDE9E2; border-radius: 1.75rem; background: #FFFFFF; text-align: center; }
             .stamps { display: flex; justify-content: center; gap: .625rem; }
-            .stamps svg { width: 3.25rem; height: 3.25rem; }
+            .stamps svg { width: 3.25rem; height: 3.25rem; --mark: #BEE9D1; --mark-ink: #16553D; --mark-dots: #16553D; }
+            .stamps .missed { border: 2px dashed #8CA397; border-radius: 50%; transform: rotate(-16deg); --mark: transparent; --mark-ink: #8CA397; --mark-dots: #8CA397; }
             h1 { margin-top: 1.5rem; font-size: 1.5rem; line-height: 1.35; }
             p { margin-top: .5rem; color: #4F6459; }
             .actions { display: flex; flex-wrap: wrap; justify-content: center; gap: .75rem; margin-top: 1.75rem; }
@@ -42,10 +43,9 @@
         <main>
             {{-- Two stamps collected and one that did not make it. --}}
             <div class="stamps" aria-hidden="true">
-                @for ($stamp = 0; $stamp < 2; $stamp++)
-                    <svg viewBox="0 0 48 48" fill="none"><circle cx="24" cy="24" r="24" fill="#BEE9D1"/><circle cx="18.2" cy="17" r="3.1" fill="#16553D"/><circle cx="29.8" cy="17" r="3.1" fill="#16553D"/><path d="M11.5 24.2c.3 6.3 5 9.8 12.5 9.8s12.2-3.5 12.5-9.8" stroke="#16553D" stroke-width="4.8" stroke-linecap="round"/></svg>
-                @endfor
-                <svg viewBox="0 0 48 48" fill="none"><circle cx="24" cy="24" r="22.5" stroke="#8CA397" stroke-width="3" stroke-dasharray="7 6"/><circle cx="18.2" cy="18" r="3.1" fill="#8CA397"/><circle cx="29.8" cy="18" r="3.1" fill="#8CA397"/><path d="M13.5 33c1.6-4.4 5.3-6.4 10.5-6.4s8.9 2 10.5 6.4" stroke="#8CA397" stroke-width="4" stroke-linecap="round"/></svg>
+                <x-brand-mark round />
+                <x-brand-mark round />
+                <x-brand-mark round class="missed" />
             </div>
             <h1>{{ $title }}</h1>
             <p>{{ $text }}</p>

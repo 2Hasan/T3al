@@ -9,7 +9,7 @@
 
 <header class="sticky top-0 z-30 border-b border-line bg-canvas/95 backdrop-blur-sm">
     <div class="mx-auto flex h-16 max-w-6xl items-center justify-between gap-3 px-4 sm:h-18 sm:px-6">
-        <a href="{{ route('home') }}" class="inline-flex min-h-11 items-center rounded-control" aria-label="T3al"><x-brand-lockup /></a>
+        <a href="{{ route('home') }}" class="inline-flex min-h-11 items-center rounded-control"><x-brand-lockup /></a>
 
         <nav class="hidden items-center md:flex" aria-label="{{ __('app.main_menu') }}">
             @foreach ($links as $target => $label)

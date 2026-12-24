@@ -84,6 +84,7 @@ return [
     'nav_profile' => 'Account',
     'nav_login' => 'Sign in',
     'nav_dashboard' => 'Dashboard',
+    'brand' => 'T3al',
     'admin_panel' => 'Admin',
     'back_to_home' => 'Back to the home page',
     'back_to_panel' => 'Back to the dashboard',

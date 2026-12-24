@@ -14,6 +14,9 @@
     --ink: #12261D;
     --muted: #4F6459;
 
+    /* The name in the logo. Its dots use the accent. */
+    --wordmark: #0F3D2C;
+
     /* The main action. */
     --accent: #1F855B;
     --accent-hover: #196B4A;
@@ -53,6 +56,8 @@
     --ink: #EAF5EF;
     --muted: #A6BDB1;
 
+    --wordmark: #EAF5EF;
+
     --accent: #7FD0A6;
     --accent-hover: #95D9B4;
     --accent-ink: #0A2A1E;
@@ -85,6 +90,7 @@
     --color-line-strong: var(--line-strong);
     --color-ink: var(--ink);
     --color-muted: var(--muted);
+    --color-wordmark: var(--wordmark);
     --color-accent: var(--accent);
     --color-accent-hover: var(--accent-hover);
     --color-accent-ink: var(--accent-ink);

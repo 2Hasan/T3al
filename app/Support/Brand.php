@@ -3,12 +3,18 @@
 namespace App\Support;
 
 /**
- * The colour scales the Filament panels draw with. They repeat the values in
- * resources/css/brand-tokens.css, which is where the design system is defined.
+ * The brand outside the stylesheets: the colour scales the Filament panels draw with, and
+ * the pictures of the logo. The colours repeat the values in resources/css/brand-tokens.css,
+ * which is where the design system is defined.
  */
 final class Brand
 {
     public const FONT = 'Readex Pro';
+
+    /**
+     * Goes up by one each time the logo is redrawn.
+     */
+    private const LOGO_VERSION = 2;
 
     public const MINT = [
         50 => '#EFFAF4',
@@ -79,6 +85,15 @@ final class Brand
         900 => '#1E3866',
         950 => '#152442',
     ];
+
+    /**
+     * The address of a picture of the logo in the public folder. It carries the logo's version, so
+     * browsers, chat apps and mail programs that kept the previous picture ask for the new one.
+     */
+    public static function picture(string $path): string
+    {
+        return asset($path).'?v='.self::LOGO_VERSION;
+    }
 
     /**
      * @return array<string, array<int, string>>
