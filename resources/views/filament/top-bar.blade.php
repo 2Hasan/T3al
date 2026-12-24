@@ -16,8 +16,9 @@
         </a>
 
         @if (filament()->hasProfile())
-            <a href="{{ filament()->getProfileUrl() }}" class="flex size-11 shrink-0 items-center justify-center" aria-label="{{ __('app.nav_profile') }}">
+            <a href="{{ filament()->getProfileUrl() }}" class="flex size-11 shrink-0 items-center justify-center">
                 <x-ui.avatar :name="$user->name" size="size-9" class="rounded-full" />
+                <span class="sr-only">{{ __('app.nav_profile') }}</span>
             </a>
         @endif
     </div>

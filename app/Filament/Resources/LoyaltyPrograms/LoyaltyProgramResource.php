@@ -3,6 +3,7 @@
 namespace App\Filament\Resources\LoyaltyPrograms;
 
 use App\Enums\PanelSection;
+use App\Filament\Concerns\FindsRecordsByNumber;
 use App\Filament\Concerns\InteractsWithShop;
 use App\Filament\Resources\LoyaltyPrograms\Pages\CreateLoyaltyProgram;
 use App\Filament\Resources\LoyaltyPrograms\Pages\EditLoyaltyProgram;
@@ -36,6 +37,7 @@ use UnitEnum;
  */
 class LoyaltyProgramResource extends Resource
 {
+    use FindsRecordsByNumber;
     use InteractsWithShop;
 
     public const MIN_STAMPS = 2;
@@ -75,10 +77,10 @@ class LoyaltyProgramResource extends Resource
     public static function form(Schema $schema): Schema
     {
         return $schema->columns(1)->components([
-            Grid::make(['default' => 1, 'lg' => 5])->schema([
+            Grid::make(['default' => 1, 'md' => 2, 'xl' => 5])->schema([
                 Group::make([
                     Section::make(__('app.card_details'))
-                        ->columns(['default' => 1, 'sm' => 2])
+                        ->columns(['default' => 1, 'sm' => 2, 'md' => 1, 'xl' => 2])
                         ->schema([
                             TextInput::make('reward_label')
                                 ->label(__('app.reward'))
@@ -163,11 +165,11 @@ class LoyaltyProgramResource extends Resource
                                 ->rows(3)
                                 ->maxLength(500),
                         ]),
-                ])->columnSpan(['default' => 1, 'lg' => 3])->columnOrder(['default' => 2, 'lg' => 1]),
+                ])->columnSpan(['default' => 1, 'xl' => 3])->columnOrder(['default' => 2, 'md' => 1]),
                 View::make('filament.forms.card-preview')
                     ->viewData(fn (Get $get): array => ['preview' => self::previewData($get)])
-                    ->columnSpan(['default' => 1, 'lg' => 2])
-                    ->columnOrder(['default' => 1, 'lg' => 2]),
+                    ->columnSpan(['default' => 1, 'xl' => 2])
+                    ->columnOrder(['default' => 1, 'md' => 2]),
             ]),
         ]);
     }

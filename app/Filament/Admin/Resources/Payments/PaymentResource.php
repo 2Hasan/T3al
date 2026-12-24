@@ -109,7 +109,10 @@ class PaymentResource extends Resource
                     ->placeholder('—')
                     ->searchable()
                     ->description(fn (Payment $record): ?string => $record->note),
-                TextColumn::make('recordedBy.name')->label(__('app.recorded_by'))->placeholder('—'),
+                TextColumn::make('recordedBy.name')
+                    ->label(__('app.recorded_by'))
+                    ->placeholder('—')
+                    ->visibleFrom($withShop ? 'xl' : null),
             ])
             ->recordActions([
                 DeleteAction::make()

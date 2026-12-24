@@ -8,7 +8,7 @@
 
 <div class="flex w-full flex-col gap-4">
     <div class="flex flex-wrap items-center justify-between gap-2">
-        <h3 class="text-lg font-semibold break-words text-ink">{{ $plan->label() }}</h3>
+        <h2 class="text-lg font-semibold break-words text-ink">{{ $plan->label() }}</h2>
         @if ($plan->is_active)
             <x-ui.pill tone="good">{{ __('app.plan_is_offered') }}</x-ui.pill>
         @else

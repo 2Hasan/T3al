@@ -13,16 +13,16 @@
 
         <nav class="hidden items-center md:flex" aria-label="{{ __('app.main_menu') }}">
             @foreach ($links as $target => $label)
-                <a href="{{ $target }}" class="inline-flex min-h-11 items-center rounded-control px-4 text-sm font-medium text-muted hover:bg-tint hover:text-tint-ink">{{ $label }}</a>
+                <a href="{{ $target }}" class="inline-flex min-h-11 items-center rounded-control px-2.5 text-sm font-medium whitespace-nowrap text-muted hover:bg-tint hover:text-tint-ink lg:px-4">{{ $label }}</a>
             @endforeach
         </nav>
 
         <div class="hidden items-center gap-1 md:flex">
             <x-locale-switch />
             @if ($loginUrl)
-                <a href="{{ $loginUrl }}" class="inline-flex min-h-11 items-center rounded-control px-4 text-sm font-medium text-muted hover:bg-tint hover:text-tint-ink">{{ __('app.nav_login') }}</a>
+                <a href="{{ $loginUrl }}" class="inline-flex min-h-11 items-center rounded-control px-2.5 text-sm font-medium whitespace-nowrap text-muted hover:bg-tint hover:text-tint-ink lg:px-4">{{ __('app.nav_login') }}</a>
             @endif
-            <a href="{{ $startUrl }}" class="btn btn-primary ms-2 min-h-11 text-sm">{{ $loginUrl ? __('app.nav_start') : __('app.nav_dashboard') }}</a>
+            <a href="{{ $startUrl }}" class="btn btn-primary ms-2 min-h-11 text-sm whitespace-nowrap max-lg:px-4">{{ $loginUrl ? __('app.nav_start') : __('app.nav_dashboard') }}</a>
         </div>
 
         <div class="flex items-center gap-2 md:hidden">

@@ -11,7 +11,9 @@ use App\Models\Merchant;
 use App\Models\User;
 use Filament\Actions\Testing\TestAction;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\URL;
 use Livewire\Livewire;
 use Tests\TestCase;
 
@@ -93,8 +95,10 @@ class TeamInvitationTest extends TestCase
         $token = Invitation::issue($merchant, 'once@example.com', MerchantRole::Staff, $owner);
 
         $payload = ['name' => 'Once', 'password' => 'a-strong-pass', 'password_confirmation' => 'a-strong-pass'];
-        $this->post("/invite/{$token}", $payload)->assertRedirect();
-        $this->post("/invite/{$token}", $payload)->assertNotFound();
+        $this->post("/invite/{$token}", $payload)->assertRedirect("/app/{$merchant->slug}");
+        $this->post("/invite/{$token}", ['name' => 'Twice', ...$payload])->assertRedirect("/app/{$merchant->slug}");
+
+        $this->assertSame(['Once'], User::where('email', 'once@example.com')->pluck('name')->all());
     }
 
     public function test_a_resent_invitation_replaces_the_old_token(): void
@@ -129,6 +133,17 @@ class TeamInvitationTest extends TestCase
         $this->assertSame(0, Invitation::count());
     }
 
+    public function test_the_question_before_cancelling_an_invitation_offers_to_keep_it(): void
+    {
+        $shop = $this->shopWith();
+        $owner = $this->actingAsOwnerOf($shop);
+        Invitation::issue($shop, 'waiting@example.com', MerchantRole::Staff, $owner);
+
+        Livewire::test(Team::class)
+            ->mountAction(TestAction::make('revoke')->arguments(['invitation' => Invitation::sole()->id]))
+            ->assertMountedActionModalSee('إبقاء الدعوة');
+    }
+
     public function test_the_owner_removes_a_cashier_but_not_another_owner(): void
     {
         $shop = $this->shopWith();
@@ -156,17 +171,75 @@ class TeamInvitationTest extends TestCase
         $this->assertSame(MerchantRole::Owner, $shop->roleOf($owner));
     }
 
-    public function test_the_link_alone_does_not_sign_anyone_in_to_an_existing_account(): void
+    public function test_an_account_joins_only_after_its_own_password_is_given(): void
     {
         $shop = $this->shopWith();
         $person = User::factory()->create();
         $token = Invitation::issue($shop, $person->email, MerchantRole::Staff, $this->memberOf($shop, MerchantRole::Owner));
 
         $this->get("/invite/{$token}")->assertOk()->assertDontSee('name="password"', false);
+        $this->post("/invite/{$token}")
+            ->assertRedirect('/app/login')
+            ->assertSessionHas('url.intended', url("/invite/{$token}"));
+
+        $this->assertGuest();
+        $this->assertNull($shop->roleOf($person), 'Somebody else may have opened the account with this email.');
+
+        $this->actingAs($person)->post("/invite/{$token}")->assertRedirect("/app/{$shop->slug}");
+        $this->assertSame(MerchantRole::Staff, $shop->roleOf($person));
+    }
+
+    public function test_nobody_joins_on_behalf_of_another_account(): void
+    {
+        $shop = $this->shopWith();
+        $owner = $this->memberOf($shop, MerchantRole::Owner);
+        $person = User::factory()->create();
+        $token = Invitation::issue($shop, $person->email, MerchantRole::Staff, $owner);
+
+        $this->actingAs($owner)->get("/invite/{$token}")->assertOk()->assertSee($owner->email);
         $this->post("/invite/{$token}")->assertRedirect('/app/login');
 
         $this->assertGuest();
-        $this->assertSame(MerchantRole::Staff, $shop->roleOf($person));
+        $this->assertNull($shop->roleOf($person));
+    }
+
+    public function test_a_member_who_opens_the_email_again_is_led_to_the_shop(): void
+    {
+        $shop = $this->shopWith();
+        $token = Invitation::issue($shop, 'noor@example.com', MerchantRole::Staff, $this->memberOf($shop, MerchantRole::Owner));
+        $answer = ['name' => 'Noor', 'password' => 'a-strong-pass', 'password_confirmation' => 'a-strong-pass'];
+        $this->post("/invite/{$token}", $answer);
+
+        $this->get("/invite/{$token}")->assertRedirect("/app/{$shop->slug}");
+
+        $shop->users()->detach(User::where('email', 'noor@example.com')->sole());
+        $this->get("/invite/{$token}")->assertNotFound();
+    }
+
+    public function test_two_presses_on_the_button_open_one_account(): void
+    {
+        $shop = $this->shopWith();
+        $token = Invitation::issue($shop, 'noor@example.com', MerchantRole::Staff, $this->memberOf($shop, MerchantRole::Owner));
+        // The other press is answered right after this one has read the invitation.
+        Invitation::retrieved(fn (Invitation $invitation) => DB::table('invitations')->where('id', $invitation->id)->update(['accepted_at' => now()]));
+
+        $this->post("/invite/{$token}", ['name' => 'Noor', 'password' => 'a-strong-pass', 'password_confirmation' => 'a-strong-pass'])
+            ->assertRedirect("/invite/{$token}");
+
+        $this->assertFalse(User::where('email', 'noor@example.com')->exists());
+    }
+
+    public function test_the_invitation_leads_to_this_site_whatever_address_the_request_claims(): void
+    {
+        Mail::fake();
+        AppSetting::storeMail(['host' => 'smtp.example.com', 'port' => 587, 'encryption' => 'tls', 'from_address' => 'hello@example.com', 'from_name' => 'T3al']);
+        config(['app.url' => 'https://t3al.example']);
+        $this->actingAsOwnerOf($this->shopWith());
+        URL::useOrigin('https://forged.example');
+
+        Livewire::test(Team::class)->callAction('invite', ['email' => 'noor@example.com']);
+
+        $this->assertSame('t3al.example', parse_url(Mail::sent(TeamInvitation::class)->sole()->acceptUrl, PHP_URL_HOST));
     }
 
     public function test_a_mistake_in_the_invitation_form_is_explained_in_arabic(): void

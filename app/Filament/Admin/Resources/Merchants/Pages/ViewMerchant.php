@@ -12,10 +12,20 @@ use Filament\Forms\Components\Select;
 use Filament\Resources\Pages\ViewRecord;
 use Filament\Support\Icons\Heroicon;
 use Illuminate\Support\Facades\Password;
+use Livewire\Attributes\Locked;
 
 class ViewMerchant extends ViewRecord
 {
     protected static string $resource = MerchantResource::class;
+
+    /**
+     * The link that was just created. It is kept here because a window's own arguments can also
+     * come from the address bar, where a stranger could put a link of their own.
+     *
+     * @var array{name: string, url: string}|null
+     */
+    #[Locked]
+    public ?array $passwordLink = null;
 
     public function getTitle(): string
     {
@@ -70,19 +80,21 @@ class ViewMerchant extends ViewRecord
             ->action(function (Merchant $record, array $data): void {
                 $owner = $record->owners()->findOrFail($data['owner']);
 
-                $this->replaceMountedAction('showPasswordLink', [
+                $this->passwordLink = [
                     'name' => $owner->name,
                     'url' => Filament::getPanel('merchant')->getResetPasswordUrl(Password::broker()->createToken($owner), $owner),
-                ]);
+                ];
+                $this->replaceMountedAction('showPasswordLink');
             });
     }
 
     public function showPasswordLinkAction(): Action
     {
         return Action::make('showPasswordLink')
-            ->modalHeading(fn (array $arguments): string => __('app.password_link_ready', ['name' => $arguments['name']]))
+            ->visible(fn (): bool => $this->passwordLink !== null)
+            ->modalHeading(fn (): string => __('app.password_link_ready', ['name' => $this->passwordLink['name']]))
             ->modalDescription(__('app.password_link_send'))
-            ->modalContent(fn (array $arguments) => view('filament.forms.copy-link', ['url' => $arguments['url'], 'openLabel' => null]))
+            ->modalContent(fn () => view('filament.forms.copy-link', ['url' => $this->passwordLink['url'], 'openLabel' => null]))
             ->modalSubmitAction(false)
             ->modalCancelActionLabel(__('app.close'))
             ->modalWidth('lg');

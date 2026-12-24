@@ -7,6 +7,7 @@ use App\Http\Controllers\InvitationController;
 use App\Http\Controllers\LocaleController;
 use App\Http\Controllers\OrderDisplayController;
 use App\Http\Controllers\ShopLogoController;
+use App\Http\Middleware\RequireWallet;
 use Illuminate\Support\Facades\Route;
 
 $marketingDomain = config('t3al.domains.marketing');
@@ -42,4 +43,5 @@ Route::middleware('throttle:30,1')->group(function () {
     Route::post('/invite/{token}', [InvitationController::class, 'accept'])->name('invitations.accept');
 });
 
-Route::mobilePass();
+// Called by Apple and Google when a saved card changes.
+Route::middleware(['throttle:public-pages', RequireWallet::class])->group(fn () => Route::mobilePass());

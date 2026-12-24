@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Filament\Pages\Dashboard;
 use App\Models\Invitation;
+use App\Models\Merchant;
 use App\Models\User;
 use Filament\Facades\Filament;
 use Filament\Notifications\Notification;
@@ -16,26 +17,33 @@ use Illuminate\View\View;
 
 /**
  * Accepts a team invitation from the link in the email. A new person sets their
- * own name and password; someone who already has an account joins and signs in.
+ * own name and password; someone who already has an account signs in, then joins.
  */
 class InvitationController extends Controller
 {
-    public function show(string $token): View
+    public function show(Request $request, string $token): View
     {
         $invitation = $this->usable($token);
+        $visitor = $request->user();
 
         return view('invitations.accept', [
             'invitation' => $invitation,
             'token' => $token,
             'hasAccount' => User::query()->where('email', $invitation->email)->exists(),
+            'isSignedIn' => $visitor?->email === $invitation->email,
+            'otherAccount' => $visitor?->email === $invitation->email ? null : $visitor?->email,
         ]);
     }
 
     public function accept(Request $request, string $token): RedirectResponse
     {
         $invitation = $this->usable($token);
-        $user = User::query()->where('email', $invitation->email)->first();
-        $isNew = $user === null;
+        $account = User::query()->where('email', $invitation->email)->first();
+        $isNew = $account === null;
+
+        if (! $isNew && ! $account->is($request->user())) {
+            return $this->toSignIn($request, $token);
+        }
 
         $data = $isNew
             ? $request->validate([
@@ -44,8 +52,13 @@ class InvitationController extends Controller
             ], ['password.confirmed' => __('app.passwords_differ')], ['name' => __('app.your_name')])
             : [];
 
-        $user = DB::transaction(function () use ($invitation, $user, $data): User {
-            $user ??= User::create([...$data, 'email' => $invitation->email]);
+        $user = DB::transaction(function () use ($invitation, $account, $data): ?User {
+            // Of two presses on the button, the second waits here until the first is done.
+            if (! Invitation::query()->lockForUpdate()->find($invitation->id)?->isUsable()) {
+                return null;
+            }
+
+            $user = $account ?? User::create([...$data, 'email' => $invitation->email]);
 
             // Someone already in the team keeps the role they have.
             if (! $invitation->merchant->users()->whereKey($user->id)->exists()) {
@@ -57,7 +70,10 @@ class InvitationController extends Controller
             return $user;
         });
 
-        // The link proves access to the mailbox, not to an account that has its own password.
+        if ($user === null) {
+            return redirect()->route('invitations.show', $token);
+        }
+
         if ($isNew) {
             Auth::login($user);
             $request->session()->regenerate();
@@ -68,14 +84,37 @@ class InvitationController extends Controller
             ->success()
             ->send();
 
-        return Auth::id() === $user->id
-            ? redirect()->to(Dashboard::getUrl(panel: 'merchant', tenant: $invitation->merchant))
-            : redirect()->to(Filament::getPanel('merchant')->getLoginUrl());
+        return $this->toShop($invitation->merchant);
+    }
+
+    /**
+     * The link proves access to the mailbox, not to the account: anybody could have signed up
+     * with this email earlier. So an account joins only after its own password is given.
+     */
+    private function toSignIn(Request $request, string $token): RedirectResponse
+    {
+        Auth::logout();
+        $request->session()->invalidate();
+        $request->session()->regenerateToken();
+
+        return redirect()
+            ->setIntendedUrl(route('invitations.show', $token))
+            ->to(Filament::getPanel('merchant')->getLoginUrl());
+    }
+
+    private function toShop(Merchant $shop): RedirectResponse
+    {
+        return redirect()->to(Dashboard::getUrl(panel: 'merchant', tenant: $shop));
     }
 
     protected function usable(string $token): Invitation
     {
         $invitation = Invitation::findByToken($token);
+
+        // People keep the email, and its button is how some of them come back.
+        if ($invitation?->accepted_at !== null && $invitation->merchant->users()->where('email', $invitation->email)->exists()) {
+            throw new HttpResponseException($this->toShop($invitation->merchant));
+        }
 
         if ($invitation === null || ! $invitation->isUsable()) {
             $this->close(404, __('app.invite_not_valid'));

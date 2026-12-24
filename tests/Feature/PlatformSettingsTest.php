@@ -142,6 +142,28 @@ class PlatformSettingsTest extends TestCase
         $this->assertSame('good', $this->stateOf('admin_password'), 'Shop accounts are not checked here.');
     }
 
+    public function test_the_system_page_warns_when_emails_would_lead_to_another_address(): void
+    {
+        config(['app.url' => 'https://old.example']);
+        $this->assertSame('bad', $this->stateOf('address'));
+
+        config(['app.url' => 'https://'.request()->getHost()]);
+        $this->assertSame('good', $this->stateOf('address'));
+    }
+
+    public function test_the_system_page_warns_until_the_site_runs_as_a_public_one(): void
+    {
+        config(['app.debug' => false]);
+        $this->app->detectEnvironment(fn (): string => 'local');
+        $this->assertSame('bad', $this->stateOf('debug'));
+
+        $this->app->detectEnvironment(fn (): string => 'production');
+        $this->assertSame('good', $this->stateOf('debug'));
+
+        config(['app.debug' => true]);
+        $this->assertSame('bad', $this->stateOf('debug'));
+    }
+
     public function test_the_system_page_notices_when_the_scheduler_stops(): void
     {
         $this->assertSame('bad', $this->stateOf('scheduler'));

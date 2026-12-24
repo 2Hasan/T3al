@@ -2,9 +2,11 @@
 
 use App\Http\Middleware\SecurityHeaders;
 use App\Http\Middleware\SetLocale;
+use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
+use Illuminate\Http\Request;
 
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
@@ -23,5 +25,10 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->preventRequestForgery(except: ['passkit/*', 'c/*/notifications']);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
-        //
+        // Phones and Google call the wallet addresses, so they get a short answer instead of a page.
+        $exceptions->shouldRenderJsonWhen(fn (Request $request): bool => $request->is('passkit/*') || $request->expectsJson());
+        // The same error over and over must not fill the server's disk.
+        $exceptions->throttle(fn (Throwable $error): Limit => Limit::perHour(30)->by(
+            implode('|', [$error::class, $error->getFile(), $error->getLine(), request()->route()?->uri()]),
+        ));
     })->create();

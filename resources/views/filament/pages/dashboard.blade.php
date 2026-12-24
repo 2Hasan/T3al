@@ -14,11 +14,12 @@
     {{-- Greeting and the main action --}}
     <section class="relative isolate overflow-hidden rounded-panel bg-mint-200 p-6 text-mint-950 sm:p-8 dark:bg-mint-900 dark:text-mint-50">
         <span class="pointer-events-none absolute -end-16 -top-28 -z-10 size-72 rounded-full bg-mint-300/50 dark:bg-mint-800" aria-hidden="true"></span>
-        <div class="flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between">
+        <div class="flex flex-col gap-6 xl:flex-row xl:items-center xl:justify-between">
             <div class="min-w-0">
                 <p class="text-sm">{{ $today }}</p>
                 <h1 class="mt-1 text-2xl leading-snug font-bold break-words sm:text-3xl">{{ $greeting }}</h1>
                 <p class="mt-1 text-sm sm:text-base">{{ __(match (true) {
+                    ! $shop->isOperational() => 'app.dashboard_stopped_line',
                     $isNew => 'app.dashboard_new_line',
                     $isOwner => 'app.dashboard_owner_line',
                     default => 'app.dashboard_staff_line',
@@ -55,8 +56,8 @@
 
     @if ($isNew)
         {{-- The first days: what to do next, beside the card customers will get. --}}
-        <div class="grid items-start gap-5 lg:grid-cols-3">
-            @include('filament.partials.first-steps', ['class' => $program ? 'lg:col-span-2' : 'lg:col-span-3', 'canHide' => false])
+        <div class="grid items-start gap-5 md:grid-cols-2 wide:grid-cols-3">
+            @include('filament.partials.first-steps', ['class' => $program ? 'wide:col-span-2' : 'col-span-full', 'canHide' => false])
 
             @if ($program)
                 <x-ui.card :title="__('app.your_card')" :description="__('app.your_card_text')">
@@ -91,7 +92,7 @@
         @if ($attention !== [])
             <section aria-labelledby="attention-title">
                 <h2 id="attention-title" class="sr-only">{{ __('app.needs_attention') }}</h2>
-                <ul class="grid gap-3 sm:gap-4 lg:auto-cols-fr lg:grid-flow-col">
+                <ul class="grid gap-3 sm:gap-4 wide:auto-cols-fr wide:grid-flow-col">
                     @foreach ($attention as $item)
                         <li class="min-w-0">
                             <a href="{{ $item['url'] }}" class="card flex h-full items-center gap-3 px-4 py-3 transition-colors hover:border-line-strong sm:px-5">
@@ -112,13 +113,13 @@
 
         {{-- The first steps stand beside the chart until they are done. After that the latest operations take their place. --}}
         @php($hasOperations = $recent?->isNotEmpty() ?? false)
-        <div @class(['grid gap-5 lg:grid-cols-3', 'items-start lg:grid-rows-[auto_1fr]' => $isSettingUp])>
+        <div @class(['grid gap-5 wide:grid-cols-3', 'items-start wide:grid-rows-[auto_1fr]' => $isSettingUp])>
             @if ($isSettingUp)
-                @include('filament.partials.first-steps', ['class' => $week || $hasOperations ? 'lg:order-2 lg:row-span-2' : 'lg:col-span-3', 'canHide' => $shop->isOperational()])
+                @include('filament.partials.first-steps', ['class' => $week || $hasOperations ? 'wide:order-2 wide:row-span-2' : 'wide:col-span-3', 'canHide' => $shop->isOperational()])
             @endif
 
             @if ($week)
-                <x-ui.card :title="$week['title']" @class(['lg:order-1', 'lg:col-span-2' => $isSettingUp || $hasOperations, 'lg:col-span-3' => ! $isSettingUp && ! $hasOperations])>
+                <x-ui.card :title="$week['title']" @class(['wide:order-1', 'wide:col-span-2' => $isSettingUp || $hasOperations, 'wide:col-span-3' => ! $isSettingUp && ! $hasOperations])>
                     @if ($week['isStamps'] && Analytics::canAccess())
                         <x-slot:actions>
                             <a href="{{ Analytics::getUrl() }}" class="inline-flex min-h-11 items-center text-sm font-semibold text-link hover:underline">{{ __('app.all_analytics') }}</a>
@@ -134,7 +135,7 @@
             @endif
 
             @if ($hasOperations)
-                <x-ui.card :title="__('app.latest_operations')" @class(['lg:order-3', 'lg:col-span-2' => $isSettingUp])>
+                <x-ui.card :title="__('app.latest_operations')" @class(['wide:order-3', 'wide:col-span-2' => $isSettingUp, 'wide:col-span-3' => ! $isSettingUp && ! $week])>
                     @if (ActivityLog::canAccess())
                         <x-slot:actions>
                             <a href="{{ ActivityLog::getUrl() }}" class="inline-flex min-h-11 items-center text-sm font-semibold text-link hover:underline">{{ __('app.view_all') }}</a>

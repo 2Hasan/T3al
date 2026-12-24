@@ -15,6 +15,7 @@
     body {
         background: var(--canvas);
         color: var(--ink);
+        overflow-wrap: break-word;
         text-wrap: pretty;
     }
 

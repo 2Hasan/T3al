@@ -8,6 +8,7 @@ use App\Enums\PanelSection;
 use App\Filament\Admin\Resources\Merchants\Pages\ListMerchants;
 use App\Filament\Admin\Resources\Merchants\Pages\ViewMerchant;
 use App\Filament\Admin\Resources\Merchants\RelationManagers\PaymentsRelationManager;
+use App\Filament\Concerns\FindsRecordsByNumber;
 use App\Models\Merchant;
 use App\Models\Plan;
 use App\Models\User;
@@ -37,6 +38,7 @@ use Filament\Tables\Filters\Filter;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\HtmlString;
 use Livewire\Component;
 use UnitEnum;
 
@@ -45,6 +47,8 @@ use UnitEnum;
  */
 class MerchantResource extends Resource
 {
+    use FindsRecordsByNumber;
+
     protected static ?string $model = Merchant::class;
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedBuildingStorefront;
@@ -165,14 +169,16 @@ class MerchantResource extends Resource
                             ->whereLike('users.name', '%'.$search.'%')
                             ->orWhereLike('users.email', '%'.$search.'%'))))
                     ->extraCellAttributes(['class' => 'phone-lead']),
-                TextColumn::make('plan')
-                    ->label(__('app.plan'))
-                    ->state(fn (Merchant $record): ?string => $record->plan?->label())
-                    ->placeholder(__('app.no_plan')),
                 TextColumn::make('monthly_amount')
-                    ->label(__('app.monthly_amount'))
+                    ->label(__('app.section_billing'))
                     ->state(fn (Merchant $record): string => Money::format($record->monthlyAmount($record->branches_count)))
-                    ->description(fn (Merchant $record): string => trans_choice('app.branches_count', $record->branches_count, ['count' => $record->branches_count])),
+                    ->description(fn (Merchant $record): HtmlString => new HtmlString(sprintf(
+                        '<bdi>%s</bdi> · %s',
+                        e($record->plan?->label() ?? __('app.no_plan')),
+                        e(trans_choice('app.branches_count', $record->branches_count, ['count' => $record->branches_count])),
+                    )))
+                    ->wrap()
+                    ->extraCellAttributes(['class' => 'phone-half']),
                 TextColumn::make('status')
                     ->label(__('app.status'))
                     ->badge()
@@ -181,9 +187,11 @@ class MerchantResource extends Resource
                     ->extraCellAttributes(['class' => 'phone-end']),
                 TextColumn::make('period_end')
                     ->label(__('app.period_ends'))
-                    ->state(fn (Merchant $record): ?string => $record->periodEndLabel())
+                    ->state(fn (Merchant $record): ?string => $record->periodEndLabel('D MMM YYYY'))
                     ->placeholder(__('app.no_end'))
-                    ->description(fn (Merchant $record): ?string => self::daysLabel($record)),
+                    ->description(fn (Merchant $record): ?string => self::daysLabel($record))
+                    ->wrap()
+                    ->extraCellAttributes(['class' => 'phone-half']),
             ])
             ->filters([
                 SelectFilter::make('status')
@@ -198,7 +206,7 @@ class MerchantResource extends Resource
                     ->query(fn (Builder $query) => $query->endingWithin(Merchant::ENDING_SOON_DAYS)),
             ])
             ->recordActions([
-                self::recordPaymentAction()->link(),
+                self::recordPaymentAction()->link()->extraAttributes(['class' => 'icon-on-tablets', 'title' => __('app.record_payment')]),
                 ActionGroup::make([
                     self::extendTrialAction(),
                     self::activateAction(),

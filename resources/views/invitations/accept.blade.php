@@ -1,4 +1,11 @@
-@php($shop = $invitation->merchant)
+@php
+    $shop = $invitation->merchant;
+    [$text, $button] = match (true) {
+        ! $hasAccount => [__('app.invite_new_account'), __('app.invite_create_and_join')],
+        $isSignedIn => [__('app.invite_signed_in'), __('app.invite_join')],
+        default => [__('app.invite_existing_account'), __('app.nav_login')],
+    };
+@endphp
 
 <x-public-layout :title="__('app.invite_accept_heading', ['shop' => $shop->name])" :shop="$shop">
     <x-slot:head>
@@ -7,11 +14,15 @@
 
     <div class="card p-6 sm:p-8">
         <h1 class="text-2xl leading-snug font-bold">{{ __('app.invite_accept_heading', ['shop' => $shop->name]) }}</h1>
-        <p class="mt-2 leading-relaxed text-muted">
-            {{ $hasAccount ? __('app.invite_existing_account') : __('app.invite_new_account') }}
-        </p>
+        <p class="mt-2 leading-relaxed text-muted">{{ $text }}</p>
 
-        <form method="POST" action="{{ route('invitations.accept', $token) }}" class="mt-6 space-y-5" novalidate>
+        @if ($otherAccount)
+            <p class="mt-4 rounded-control bg-warn px-4 py-3 text-sm leading-relaxed text-warn-ink">{{ __('app.invite_other_account', ['email' => $otherAccount]) }}</p>
+        @endif
+
+        {{-- The button rests for a moment after a press, so a second press does not send the form again. --}}
+        <form method="POST" action="{{ route('invitations.accept', $token) }}" class="mt-6 space-y-5" novalidate
+              onsubmit="const button = this.querySelector('[type=submit]'); button.disabled = true; setTimeout(() => button.disabled = false, 4000)">
             @csrf
 
             <div>
@@ -42,7 +53,7 @@
                 </div>
             @endunless
 
-            <button type="submit" class="btn btn-primary btn-lg w-full">{{ $hasAccount ? __('app.invite_join') : __('app.invite_create_and_join') }}</button>
+            <button type="submit" class="btn btn-primary btn-lg w-full">{{ $button }}</button>
         </form>
     </div>
 </x-public-layout>

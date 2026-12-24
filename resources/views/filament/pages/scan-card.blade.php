@@ -6,9 +6,9 @@
 @endphp
 
 <x-filament-panels::page>
-    <div class="grid grid-cols-1 items-start gap-5 lg:grid-cols-5">
+    <div class="grid grid-cols-1 items-start gap-5 md:grid-cols-2 wide:grid-cols-5">
         {{-- Find a card. On phones it makes room for the open card. --}}
-        <div @class(['min-w-0 space-y-5 lg:sticky lg:top-6 lg:col-span-2', 'hidden lg:block' => $card])>
+        <div @class(['min-w-0 space-y-5 md:sticky md:top-20 lg:top-6 wide:col-span-2', 'hidden md:block' => $card])>
             <section class="card p-4 sm:p-5">
                 <div wire:ignore x-data="cardScanner" x-on:session-ended.window="stop()">
                     <div class="relative isolate mx-auto aspect-square w-full max-w-sm overflow-hidden rounded-card bg-mint-950 text-mint-100">
@@ -63,7 +63,7 @@
             </section>
         </div>
 
-        <div class="min-w-0 space-y-5 lg:col-span-3">
+        <div class="min-w-0 space-y-5 wide:col-span-3">
             @if ($card)
                 @php
                     $program = $card->loyaltyProgram;
@@ -77,8 +77,9 @@
                             <h2><bdi class="name text-lg font-semibold text-ink">{{ $card->customer->name }}</bdi></h2>
                             <p class="ltr text-sm rtl:text-right text-muted">{{ BahrainPhone::format($card->customer->phone) }}</p>
                         </div>
-                        <button type="button" wire:click="clear" class="btn btn-line shrink-0 px-4 text-sm">
-                            {{ __('app.next_customer') }}
+                        <button type="button" wire:click="clear" aria-label="{{ __('app.next_customer') }}" class="btn btn-line shrink-0 px-4 text-sm">
+                            <span class="sm:hidden">{{ __('app.next_customer_short') }}</span>
+                            <span class="max-sm:hidden">{{ __('app.next_customer') }}</span>
                             @svg('heroicon-m-chevron-right', 'size-5 rtl:rotate-180', ['aria-hidden' => 'true'])
                         </button>
                     </header>

@@ -39,7 +39,8 @@ final class SystemHealth
             self::result('mail', MailSettings::isConfigured() ? 'good' : 'bad'),
             self::result('support', filled(SupportContact::details()['whatsapp']) ? 'good' : 'warn'),
             self::result('bank', SupportContact::hasBankDetails() ? 'good' : 'warn'),
-            self::result('debug', config('app.debug') ? 'bad' : 'good'),
+            self::result('debug', config('app.debug') || ! app()->isProduction() ? 'bad' : 'good'),
+            self::address(),
             self::result('https', request()->isSecure() ? 'good' : 'bad'),
             self::result('admin_password', self::adminsUseDefaultPassword() ? 'bad' : 'good'),
             self::result('storage', self::storageIsWritable() ? 'good' : 'bad'),
@@ -48,6 +49,16 @@ final class SystemHealth
             self::result('apple_wallet', AppleWallet::isConfigured() ? 'good' : 'off'),
             self::result('google_wallet', GoogleWallet::isConfigured() ? 'good' : 'off'),
         ];
+    }
+
+    /**
+     * @return array{key: string, state: string, detail: ?string}
+     */
+    private static function address(): array
+    {
+        return SiteAddress::isCurrent()
+            ? self::result('address', 'good')
+            : self::result('address', 'bad', __('app.health_saved_address', ['address' => config('app.url')]));
     }
 
     /**

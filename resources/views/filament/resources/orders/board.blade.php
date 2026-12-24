@@ -16,7 +16,7 @@
 <x-filament-panels::page>
     <section class="card p-4 sm:p-6">
         <h2 class="font-semibold text-ink">{{ __('app.new_order') }}</h2>
-        <form wire:submit="submitOrder" class="mt-4 grid grid-cols-[6.5rem_1fr] items-start gap-x-3 gap-y-4 max-[22rem]:grid-cols-1 sm:gap-x-4 lg:grid-cols-[9rem_1fr_1fr_auto]">
+        <form wire:submit="submitOrder" class="mt-4 grid grid-cols-[6.5rem_1fr] items-start gap-x-3 gap-y-4 max-[22rem]:grid-cols-1 sm:gap-x-4 md:grid-cols-[8.5rem_1fr_1fr_auto]">
             <div>
                 <label for="order-number" class="field-label">{{ __('app.order_number') }}</label>
                 <input id="order-number" type="text" inputmode="numeric" autocomplete="off" wire:model="orderNumber" class="field ltr text-start text-lg font-semibold"
@@ -24,7 +24,7 @@
                 @error('orderNumber')
                     <p class="field-error" role="alert">{{ $message }}</p>
                 @else
-                    <p id="order-number-help" class="mt-1.5 text-xs leading-relaxed text-muted max-lg:sr-only">{{ __('app.order_number_help') }}</p>
+                    <p id="order-number-help" class="mt-1.5 text-xs leading-relaxed text-muted max-md:sr-only">{{ __('app.order_number_help') }}</p>
                 @enderror
             </div>
             <div>
@@ -37,14 +37,14 @@
                     <p id="order-lookup-help" class="mt-1.5 text-xs leading-relaxed text-muted">{{ __('app.order_lookup_help') }}</p>
                 @enderror
             </div>
-            <div class="col-span-full lg:col-span-1">
+            <div class="col-span-full md:col-span-1">
                 <label for="order-note" class="field-label">{{ __('app.order_note') }}</label>
                 <input id="order-note" type="text" autocomplete="off" wire:model="orderNote" class="field" placeholder="{{ __('app.order_note_placeholder') }}" @error('orderNote') aria-invalid="true" @enderror>
                 @error('orderNote')
                     <p class="field-error" role="alert">{{ $message }}</p>
                 @enderror
             </div>
-            <button type="submit" class="btn btn-primary col-span-full lg:col-span-1 lg:mt-7">
+            <button type="submit" class="btn btn-primary col-span-full md:col-span-1 md:mt-7">
                 @svg('heroicon-m-plus', 'size-5', ['aria-hidden' => 'true'])
                 {{ __('app.add_order') }}
             </button>
@@ -67,7 +67,7 @@
 
     {{-- Three lanes side by side on wide screens, one at a time on phones. --}}
     <div x-data="{ lane: 'preparing' }" wire:poll.15s="refreshLanes">
-        <div class="grid grid-cols-3 gap-1 rounded-control border border-line bg-surface p-1 lg:hidden" role="group" aria-label="{{ __('app.orders') }}">
+        <div class="grid grid-cols-3 gap-1 rounded-control border border-line bg-surface p-1 md:hidden" role="group" aria-label="{{ __('app.orders') }}">
             @foreach ($columns as $key => $column)
                 <button type="button" x-on:click="lane = '{{ $key }}'" x-bind:aria-pressed="lane === '{{ $key }}'"
                         x-bind:class="lane === '{{ $key }}' ? 'bg-tint text-tint-ink' : 'text-muted'"
@@ -78,10 +78,10 @@
             @endforeach
         </div>
 
-        <div class="mt-5 grid gap-5 lg:mt-0 lg:grid-cols-3 lg:items-start">
+        <div class="mt-5 grid gap-5 md:mt-0 md:grid-cols-3 md:items-start md:gap-4 wide:gap-5">
             @foreach ($columns as $key => $column)
-                <section aria-labelledby="lane-{{ $key }}" x-bind:class="lane === '{{ $key }}' || 'max-lg:hidden'" class="min-w-0">
-                    <h2 id="lane-{{ $key }}" class="mb-3 hidden items-center gap-2 font-semibold text-ink lg:flex">
+                <section aria-labelledby="lane-{{ $key }}" x-bind:class="lane === '{{ $key }}' || 'max-md:hidden'" class="min-w-0">
+                    <h2 id="lane-{{ $key }}" class="mb-3 hidden items-center gap-2 font-semibold text-ink md:flex">
                         <span @class([
                             'flex size-8 items-center justify-center rounded-xl',
                             'bg-warn text-warn-ink' => $column['tone'] === 'warn',
@@ -134,9 +134,9 @@
                                         <button type="button" wire:click="mountAction('cancelOrder', { order: {{ $order->id }} })" class="btn btn-line min-h-12 px-4 text-sm">{{ __('app.order_cancel') }}</button>
                                     </div>
                                 @elseif ($order->status === OrderStatus::Ready)
-                                    <div class="mt-4 flex items-center gap-2">
-                                        <button type="button" wire:click="markCollected({{ $order->id }})" wire:loading.attr="disabled" wire:target="markCollected({{ $order->id }})" class="btn btn-soft min-h-12 flex-1">{{ __('app.mark_collected') }}</button>
-                                        <button type="button" wire:click="stepBack({{ $order->id }})" class="btn btn-line min-h-12 px-4 text-sm">{{ __('app.step_back') }}</button>
+                                    <div class="mt-4 flex flex-wrap items-center gap-2">
+                                        <button type="button" wire:click="markCollected({{ $order->id }})" wire:loading.attr="disabled" wire:target="markCollected({{ $order->id }})" class="btn btn-soft min-h-12 grow whitespace-nowrap md:max-xl:px-3">{{ __('app.mark_collected') }}</button>
+                                        <button type="button" wire:click="stepBack({{ $order->id }})" class="btn btn-line min-h-12 px-4 text-sm whitespace-nowrap md:max-xl:grow md:max-xl:px-3">{{ __('app.step_back') }}</button>
                                     </div>
                                 @else
                                     <button type="button" wire:click="stepBack({{ $order->id }})" class="btn btn-quiet -ms-3 mt-1 min-h-11 px-3 text-sm">{{ __('app.step_back') }}</button>

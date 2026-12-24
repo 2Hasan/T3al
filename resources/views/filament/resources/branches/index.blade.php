@@ -7,8 +7,8 @@
 @endphp
 
 <x-filament-panels::page>
-    <div class="grid items-start gap-5 lg:grid-cols-3">
-        <section class="card min-w-0 lg:col-span-2" aria-label="{{ __('app.branches') }}">
+    <div class="grid items-start gap-5 wide:grid-cols-3">
+        <section class="card min-w-0 wide:col-span-2" aria-label="{{ __('app.branches') }}">
             @if ($count === 0)
                 <x-ui.empty icon="heroicon-o-map-pin" :title="__('app.no_branches')" :text="__('app.no_branches_help')" />
             @else
@@ -43,7 +43,7 @@
                 <dl class="divide-y divide-line">
                     <div class="flex items-center justify-between gap-4 pb-3">
                         <dt class="text-sm text-muted">{{ __('app.branch_price') }}</dt>
-                        <dd class="font-medium text-ink">{{ Money::format($shop->plan->price_per_branch) }}</dd>
+                        <dd class="font-medium whitespace-nowrap text-ink">{{ Money::format($shop->plan->price_per_branch) }}</dd>
                     </div>
                     <div class="flex items-center justify-between gap-4 py-3">
                         <dt class="text-sm text-muted">{{ __('app.branches_number') }}</dt>
@@ -51,7 +51,7 @@
                     </div>
                     <div class="flex items-center justify-between gap-4 pt-3">
                         <dt class="font-medium text-ink">{{ __('app.monthly_amount') }}</dt>
-                        <dd class="text-xl font-bold text-ink">{{ Money::format($shop->monthlyAmount($count)) }}</dd>
+                        <dd class="text-xl font-bold whitespace-nowrap text-ink">{{ Money::format($shop->monthlyAmount($count)) }}</dd>
                     </div>
                 </dl>
                 <a href="{{ Subscription::getUrl() }}" class="btn btn-soft mt-5 w-full">{{ __('app.open_subscription') }}</a>

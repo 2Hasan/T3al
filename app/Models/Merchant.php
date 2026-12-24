@@ -208,9 +208,9 @@ class Merchant extends Model implements HasAvatar
     /**
      * The last day of the period as people read it, such as "23 December 2026".
      */
-    public function periodEndLabel(): ?string
+    public function periodEndLabel(string $format = 'D MMMM YYYY'): ?string
     {
-        return $this->periodEndsAt()?->copy()->setTimezone($this->timezone)->locale(app()->getLocale())->isoFormat('D MMMM YYYY');
+        return $this->periodEndsAt()?->copy()->setTimezone($this->timezone)->locale(app()->getLocale())->isoFormat($format);
     }
 
     /**

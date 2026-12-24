@@ -74,11 +74,11 @@ class EditShop extends EditTenantProfile
             Section::make(__('app.order_display'))
                 ->description(__('app.order_display_help'))
                 ->visible(fn (): bool => static::shopHas('order_queue'))
-                ->headerActions([$this->renewDisplayLinkAction()])
                 ->schema([
                     View::make('filament.forms.copy-link')
                         ->viewData(fn (): array => ['url' => static::shop()->displayUrl(), 'openLabel' => __('app.open_screen')]),
-                ]),
+                ])
+                ->footerActions([$this->renewDisplayLinkAction()]),
         ]);
     }
 

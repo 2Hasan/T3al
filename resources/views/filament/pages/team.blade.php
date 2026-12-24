@@ -1,8 +1,8 @@
 @php($pending = $this->pendingInvitations())
 
 <x-filament-panels::page>
-    <div class="grid items-start gap-5 lg:grid-cols-3">
-        <div class="min-w-0 space-y-5 lg:col-span-2">
+    <div class="grid items-start gap-5 wide:grid-cols-3">
+        <div class="min-w-0 space-y-5 wide:col-span-2">
             <x-ui.card :title="__('app.team_members')" flush>
                 <ul class="mt-3">
                     @foreach ($this->members() as $member)
@@ -15,7 +15,7 @@
                                         <span class="shrink-0 text-sm text-muted">({{ __('app.you') }})</span>
                                     @endif
                                 </p>
-                                <p class="ltr truncate rtl:text-right text-sm text-muted">{{ $member['email'] }}</p>
+                                <p class="ltr break-words rtl:text-right text-sm text-muted">{{ $member['email'] }}</p>
                             </div>
                             <div class="flex shrink-0 flex-col items-end gap-1 sm:flex-row sm:items-center sm:gap-3">
                                 <x-ui.pill :tone="$member['can_remove'] ? 'neutral' : 'good'">{{ $member['role'] }}</x-ui.pill>
@@ -35,7 +35,7 @@
                             <li wire:key="invitation-{{ $invitation->id }}" class="flex flex-wrap items-center gap-3 border-t border-line px-5 py-4 sm:px-6">
                                 <span class="flex size-10 shrink-0 items-center justify-center rounded-2xl bg-info text-info-ink" aria-hidden="true">@svg('heroicon-o-envelope', 'size-5')</span>
                                 <div class="min-w-0 flex-1 basis-40">
-                                    <p class="ltr truncate rtl:text-right font-medium text-ink">{{ $invitation->email }}</p>
+                                    <p class="ltr break-words rtl:text-right font-medium text-ink">{{ $invitation->email }}</p>
                                     <p class="text-sm text-muted">{{ __('app.team_expires', ['date' => $invitation->expires_at->locale(app()->getLocale())->isoFormat('D MMMM')]) }}</p>
                                 </div>
                                 <div class="flex shrink-0 items-center gap-2">

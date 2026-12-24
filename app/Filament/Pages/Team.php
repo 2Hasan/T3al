@@ -10,6 +10,7 @@ use App\Models\Invitation;
 use App\Models\Merchant;
 use App\Models\User;
 use App\Support\MailSettings;
+use App\Support\SiteAddress;
 use BackedEnum;
 use Filament\Actions\Action;
 use Filament\Facades\Filament;
@@ -32,7 +33,7 @@ class Team extends Page
 {
     use InteractsWithShop;
 
-    /** Invitations a shop can send per day, so the platform's email cannot be used for spam. */
+    /** Invitations a person can send per day, so the platform's email cannot be used for spam. */
     public const INVITES_PER_DAY = 20;
 
     protected string $view = 'filament.pages.team';
@@ -115,6 +116,7 @@ class Team extends Page
             ->modalHeading(__('app.team_revoke_heading'))
             ->modalDescription(fn (array $arguments): string => __('app.team_revoke_help', ['email' => $this->pending()->find($arguments['invitation'])?->email ?? '']))
             ->modalSubmitActionLabel(__('app.team_revoke'))
+            ->modalCancelActionLabel(__('app.team_keep_invite'))
             ->action(fn (array $arguments) => $this->revoke((int) $arguments['invitation']));
     }
 
@@ -215,7 +217,8 @@ class Team extends Page
             return;
         }
 
-        $limitKey = 'team-invites:'.$shop->id;
+        // Counted for the person, because one account can open many shops.
+        $limitKey = 'team-invites:'.static::staff()->id;
 
         if (RateLimiter::tooManyAttempts($limitKey, self::INVITES_PER_DAY)) {
             Notification::make()->title(__('app.team_invite_limit', ['max' => self::INVITES_PER_DAY]))->warning()->send();
@@ -229,7 +232,10 @@ class Team extends Page
         $invitation = Invitation::findByToken($token);
 
         try {
-            Mail::to($email)->send(new TeamInvitation($invitation, route('invitations.show', $token)));
+            Mail::to($email)->send(new TeamInvitation(
+                $invitation,
+                SiteAddress::inMessages(fn (): string => route('invitations.show', $token)),
+            ));
 
             Notification::make()->title(__('app.team_invite_sent', ['email' => $email]))->success()->send();
         } catch (Throwable $e) {

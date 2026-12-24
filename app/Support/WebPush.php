@@ -59,6 +59,11 @@ final class WebPush
             return false;
         }
 
+        // Programs disagree about where a name with other characters ends.
+        if (preg_match('/\A[a-z0-9.-]+\z/', $host) !== 1) {
+            return false;
+        }
+
         foreach (self::HOSTS as $allowed) {
             if ($host === $allowed || str_ends_with($host, '.'.$allowed)) {
                 return true;

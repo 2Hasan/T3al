@@ -31,7 +31,7 @@
         @endif
     @else
         <div class="space-y-5 transition-opacity" wire:loading.class="opacity-50" wire:target="period">
-            <dl class="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3">
+            <dl class="grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-3">
                 @foreach ([
                     'stamps' => __('app.stamps'),
                     'visits' => __('app.visits'),
@@ -56,7 +56,7 @@
                 <x-ui.columns :rows="$figures['timeline']" :label="__('app.stamps')" :unit="__('app.stamp_unit')" :column="$figures['by_week'] ? __('app.week') : __('app.day')" highlight="max" />
             </x-ui.card>
 
-            <div class="grid gap-5 lg:grid-cols-2">
+            <div class="grid gap-5 md:grid-cols-2">
                 <x-ui.card :title="__('app.busy_days')" :description="__('app.busy_days_text', ['day' => $busiestDay['title']])">
                     <x-ui.columns :rows="$figures['weekdays']" :label="__('app.busy_days')" :unit="__('app.visits_per_day')" :column="__('app.day')" highlight="max" :decimals="1" />
                 </x-ui.card>
@@ -66,7 +66,7 @@
                 </x-ui.card>
             </div>
 
-            <div class="grid items-start gap-5 lg:grid-cols-2">
+            <div class="grid items-start gap-5 md:grid-cols-2">
                 <x-ui.card :title="__('app.top_customers')" :description="__('app.top_customers_help')" flush>
                     <ol class="mt-4">
                         @foreach ($figures['top_customers'] as $row)

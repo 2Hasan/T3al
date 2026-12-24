@@ -4,6 +4,7 @@ namespace App\Actions;
 
 use App\Models\Order;
 use App\Models\PushSubscription;
+use App\Support\SiteAddress;
 use App\Support\WebPush;
 
 use function Illuminate\Support\defer;
@@ -39,7 +40,7 @@ class MarkOrderReady
     {
         $shop = $order->merchant;
 
-        return [
+        return SiteAddress::inMessages(fn (): array => [
             'title' => __('app.push_ready_title', ['number' => $order->number], $locale),
             'body' => __('app.push_ready_body', ['shop' => $shop->name], $locale),
             'icon' => $shop->logoUrl() ?? asset('icons/icon-192.png'),
@@ -48,6 +49,6 @@ class MarkOrderReady
             'url' => route('cards.show', $order->loyaltyCard),
             'lang' => $locale,
             'dir' => $locale === 'ar' ? 'rtl' : 'ltr',
-        ];
+        ]);
     }
 }

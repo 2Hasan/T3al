@@ -19,8 +19,8 @@ class CardNotificationController extends Controller
         abort_unless($card->merchant->isOperational() && $card->merchant->hasFeature('order_queue'), 404);
 
         $data = $request->validate([
-            'endpoint' => ['required', 'string', 'max:1000', function (string $attribute, mixed $value, Closure $fail): void {
-                if (! WebPush::isAllowedEndpoint((string) $value)) {
+            'endpoint' => ['bail', 'required', 'string', 'max:1000', function (string $attribute, string $value, Closure $fail): void {
+                if (! WebPush::isAllowedEndpoint($value)) {
                     $fail(__('app.push_unsupported'));
                 }
             }],

@@ -1,4 +1,4 @@
-<div class="lg:sticky lg:top-6">
+<div class="md:sticky md:top-20 lg:top-6">
     <x-ui.card :title="__('app.card_preview')" :description="__('app.card_preview_hint')">
         <x-loyalty-card
             :shop="$preview['shop']"

@@ -222,7 +222,8 @@ class ManageOrders extends Page
             ->requiresConfirmation()
             ->modalHeading(fn (array $arguments): string => __('app.order_cancel_heading', ['number' => $this->orderFor((int) $arguments['order'])->number]))
             ->modalDescription(__('app.order_cancel_help'))
-            ->modalSubmitActionLabel(__('app.order_cancel'))
+            ->modalSubmitActionLabel(__('app.order_cancel_submit'))
+            ->modalCancelActionLabel(__('app.order_keep'))
             ->action(function (array $arguments): void {
                 $order = $this->orderFor((int) $arguments['order']);
 

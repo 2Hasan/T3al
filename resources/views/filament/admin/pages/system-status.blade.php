@@ -17,7 +17,7 @@
     ] as [$group, $checks, $icon, $tone])
         @if ($checks->isNotEmpty())
             <x-ui.card :title="__('app.health_group_'.$group)" flush>
-                <ul @class(['mt-3', 'lg:grid lg:grid-cols-2' => $group === 'working'])>
+                <ul @class(['mt-3', 'md:grid md:grid-cols-2' => $group === 'working'])>
                     @foreach ($checks as $check)
                         <li class="flex items-start gap-4 border-t border-line px-5 py-4 sm:px-6">
                             <span class="flex size-10 shrink-0 items-center justify-center rounded-xl {{ $tone }}" aria-hidden="true">

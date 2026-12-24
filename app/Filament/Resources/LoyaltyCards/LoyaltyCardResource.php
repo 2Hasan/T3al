@@ -188,6 +188,7 @@ class LoyaltyCardResource extends Resource
                     ->label(__('app.rewards_available'))
                     ->state(fn (LoyaltyCard $record): ?int => $record->rewards_available ?: null)
                     ->placeholder('—')
+                    ->disabledClick(fn (LoyaltyCard $record): bool => $record->rewards_available < 1)
                     ->badge()
                     ->icon(Heroicon::Gift)
                     ->color('warning')
@@ -197,7 +198,7 @@ class LoyaltyCardResource extends Resource
                     ->label(__('app.lifetime_stamps'))
                     ->numeric()
                     ->sortable()
-                    ->visibleFrom('lg'),
+                    ->visibleFrom('xl'),
                 TextColumn::make('last_visit_at')
                     ->label(__('app.last_visit'))
                     ->formatStateUsing(fn (CarbonInterface $state): string => TimeAgo::label($state))

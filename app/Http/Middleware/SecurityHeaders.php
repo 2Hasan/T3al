@@ -16,6 +16,9 @@ class SecurityHeaders
     {
         $response = $next($request);
 
+        // PHP adds this by itself, and it tells everybody which version the server runs.
+        header_remove('X-Powered-By');
+
         $response->headers->set('X-Frame-Options', 'SAMEORIGIN');
         $response->headers->set('X-Content-Type-Options', 'nosniff');
         $response->headers->set('Referrer-Policy', 'strict-origin-when-cross-origin');

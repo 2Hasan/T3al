@@ -17,6 +17,7 @@ use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Livewire\Livewire;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 /**
@@ -63,11 +64,27 @@ class OrderNotificationsTest extends TestCase
         $this->assertSame(0, $card->pushSubscriptions()->count());
     }
 
-    public function test_an_address_outside_the_browsers_push_services_is_refused(): void
+    /**
+     * @return array<string, array{mixed}>
+     */
+    public static function refusedAddresses(): array
+    {
+        return [
+            'another site' => ['https://internal.example.com/hook'],
+            'a name that only ends like a push service' => ['https://evilpush.apple.com/x'],
+            'an address of the server itself in front of a push service' => ['https://127.0.0.1\\.push.apple.com/x'],
+            'an encoded slash in the name' => ['https://127.0.0.1%2f.push.apple.com/x'],
+            'a list instead of an address' => [['https://fcm.googleapis.com/x']],
+        ];
+    }
+
+    #[DataProvider('refusedAddresses')]
+    public function test_an_address_outside_the_browsers_push_services_is_refused(mixed $address): void
     {
         $card = LoyaltyCard::factory()->create();
 
-        $this->postJson(route('cards.notifications.store', $card), $this->phone('https://internal.example.com/hook'))
+        $this->postJson(route('cards.notifications.store', $card), ['endpoint' => $address] + $this->phone())
+            ->assertUnprocessable()
             ->assertJsonValidationErrors('endpoint');
 
         $this->assertSame(0, PushSubscription::count());

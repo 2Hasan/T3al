@@ -61,7 +61,8 @@ final class ShopDashboard
     }
 
     /**
-     * The last seven days: stamps, or orders in a shop that does not use cards.
+     * The last seven days: stamps, or orders in a shop that does not use cards. Nothing at all
+     * after two weeks without one, because that would be an empty chart.
      *
      * @return array{title: string, unit: string, isStamps: bool, rows: array<int, array{label: string, title: string, value: int}>, total: int, previous: int}|null
      */
@@ -70,7 +71,7 @@ final class ShopDashboard
         $hasCards = $this->shop->hasFeature('loyalty_cards');
         $hasOrders = $this->shop->hasFeature('order_queue');
 
-        return match (true) {
+        $week = match (true) {
             $hasCards && (! $hasOrders || $this->shop->cardActivities()->exists()) => [
                 'title' => __('app.stamps_this_week'),
                 'unit' => __('app.stamp_unit'),
@@ -85,6 +86,8 @@ final class ShopDashboard
             ],
             default => null,
         };
+
+        return $week !== null && $week['total'] + $week['previous'] > 0 ? $week : null;
     }
 
     /**

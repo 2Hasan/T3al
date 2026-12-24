@@ -14,6 +14,7 @@ use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Password;
 use Illuminate\Support\Facades\Queue;
+use Illuminate\Support\Facades\URL;
 use Livewire\Livewire;
 use Tests\TestCase;
 
@@ -60,6 +61,22 @@ class PasswordResetTest extends TestCase
         $this->assertSame(__('app.reset_mail_subject'), $email->getSubject());
         $this->assertStringContainsString('/app/password-reset/reset', $email->getTextBody());
         $this->assertDatabaseCount('jobs', 0);
+    }
+
+    public function test_the_email_leads_to_this_site_whatever_address_the_request_claims(): void
+    {
+        $this->mailIsConfigured();
+        config(['app.url' => 'https://t3al.example']);
+        $user = User::factory()->create();
+        URL::useOrigin('https://forged.example');
+
+        Livewire::test(RequestPasswordReset::class)
+            ->fillForm(['email' => $user->email])
+            ->call('request');
+
+        $email = $this->sentEmails()->sole()->getOriginalMessage();
+        $this->assertStringContainsString('://t3al.example/app/password-reset/reset', $email->getTextBody());
+        $this->assertStringNotContainsString('forged.example', $email->getTextBody().$email->getHtmlBody());
     }
 
     public function test_someone_who_mistypes_their_email_is_told_so(): void

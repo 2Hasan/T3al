@@ -12,14 +12,14 @@
 <div>
     @if ($hasBankDetails)
         <p class="text-sm leading-relaxed text-muted">{{ __('app.how_to_pay_text') }}</p>
-        <dl class="mt-4 divide-y divide-line border-y border-line">
+        <ul class="mt-4 divide-y divide-line border-y border-line">
             @foreach ($rows as $detail => [$label, $copyable])
                 @if (filled($contact[$detail] ?? null))
                     @php($shown = $detail === 'iban' ? trim(chunk_split(str_replace(' ', '', strtoupper($contact[$detail])), 4, ' ')) : $contact[$detail])
-                    <div wire:key="pay-{{ $detail }}-{{ md5((string) $contact[$detail]) }}" class="flex items-center justify-between gap-3 py-3" x-data="{ copied: false }">
+                    <li wire:key="pay-{{ $detail }}-{{ md5((string) $contact[$detail]) }}" class="flex items-center justify-between gap-3 py-3" x-data="{ copied: false }">
                         <div class="min-w-0">
-                            <dt class="text-xs text-muted">{{ $label }}</dt>
-                            <dd @class(['mt-0.5 font-medium text-ink', 'break-words' => ! $copyable, 'ltr text-sm tabular-nums rtl:text-right' => $copyable])>{{ $shown }}</dd>
+                            <p class="text-xs text-muted">{{ $label }}</p>
+                            <p @class(['mt-0.5 font-medium text-ink', 'break-words' => ! $copyable, 'ltr text-sm tabular-nums rtl:text-right' => $copyable])>{{ $shown }}</p>
                         </div>
                         @if ($copyable)
                             <button type="button" class="btn btn-line min-h-11 shrink-0 px-3 text-sm" x-on:click="navigator.clipboard.writeText(@js(str_replace(' ', '', (string) $contact[$detail]))); copied = true; setTimeout(() => copied = false, 2000)">
@@ -27,10 +27,10 @@
                                 <span class="sr-only">{{ $label }}</span>
                             </button>
                         @endif
-                    </div>
+                    </li>
                 @endif
             @endforeach
-        </dl>
+        </ul>
         @if (filled($contact['instructions'] ?? null))
             <p class="mt-4 text-sm leading-relaxed whitespace-pre-line text-ink"><bdi>{{ $contact['instructions'] }}</bdi></p>
         @endif

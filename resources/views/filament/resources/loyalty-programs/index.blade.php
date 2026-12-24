@@ -19,7 +19,7 @@
     @endif
 
     @foreach ($current as $program)
-        <section wire:key="card-{{ $program->id }}" class="card grid gap-6 p-5 sm:p-6 lg:grid-cols-[minmax(0,24rem)_minmax(0,1fr)] lg:items-center lg:gap-10 lg:p-8">
+        <section wire:key="card-{{ $program->id }}" class="card grid gap-6 p-5 sm:p-6 md:grid-cols-2 md:items-center md:gap-8 wide:grid-cols-[minmax(0,24rem)_minmax(0,1fr)] xl:gap-10 xl:p-8">
             <x-loyalty-card
                 :shop="$shop->name"
                 :logo="$shop->logoUrl()"
@@ -44,7 +44,7 @@
                         [__('app.lifetime_stamps'), $program->loyalty_cards_sum_lifetime_stamps],
                         [__('app.rewards_redeemed'), $program->loyalty_cards_sum_rewards_redeemed],
                     ] as [$label, $value])
-                        <div class="flex min-w-0 flex-col-reverse justify-end px-3 py-4 text-center sm:px-5">
+                        <div class="flex min-w-0 flex-col-reverse justify-end px-2 py-4 text-center xl:px-5">
                             <dt class="mt-1 text-xs leading-snug text-muted sm:text-sm">{{ $label }}</dt>
                             <dd class="text-xl font-bold text-ink tabular-nums sm:text-2xl">{{ number_format((int) $value) }}</dd>
                         </div>

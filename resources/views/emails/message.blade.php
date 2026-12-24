@@ -18,7 +18,7 @@
             <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" dir="{{ $isArabic ? 'rtl' : 'ltr' }}" style="max-width:560px;">
                 <tr>
                     <td align="{{ $side }}" style="padding:0 8px 20px;">
-                        <img src="{{ asset('icons/icon-192.png') }}" width="44" height="44" alt="T3al" style="display:block;border:0;border-radius:12px;font-size:18px;font-weight:700;color:#1F855B;">
+                        <img src="{{ $logo }}" width="44" height="44" alt="T3al" style="display:block;border:0;border-radius:12px;font-size:18px;font-weight:700;color:#1F855B;">
                     </td>
                 </tr>
                 <tr>

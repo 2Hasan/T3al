@@ -16,18 +16,18 @@
     };
 @endphp
 
-<div class="grid gap-5 lg:grid-cols-3">
-    <div class="flex flex-col gap-5 lg:col-span-2">
-        <dl class="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
+<div class="grid gap-5 wide:grid-cols-3">
+    <div class="flex flex-col gap-5 wide:col-span-2">
+        <dl class="grid grid-cols-2 gap-3 sm:gap-4 md:max-wide:grid-cols-4 xl:grid-cols-4">
             @foreach ([
                 [__('app.customers'), number_format($shop->loyaltyCards()->count())],
                 [__('app.stamps_last_30'), number_format($stamps)],
                 [__('app.team'), number_format($shop->users()->count())],
                 [__('app.last_activity'), $lastActivity === null ? '—' : TimeAgo::label($lastActivity)],
             ] as [$label, $value])
-                <div class="card p-4">
+                <div class="card flex flex-col justify-between gap-2 p-4">
                     <dt class="text-sm text-muted">{{ $label }}</dt>
-                    <dd class="mt-2 text-xl font-bold text-ink">{{ $value }}</dd>
+                    <dd class="text-xl font-bold text-ink">{{ $value }}</dd>
                 </div>
             @endforeach
         </dl>
@@ -90,7 +90,7 @@
         </dl>
 
         @if ($shop->plan)
-            <ul class="mt-3 space-y-2 text-sm">
+            <ul class="mt-3 grid gap-2 text-sm md:max-wide:grid-cols-4">
                 @foreach (PlanFeatures::options() as $key => $feature)
                     @php($included = $shop->hasFeature($key))
                     <li @class(['flex items-center gap-2.5', 'text-ink' => $included, 'text-muted' => ! $included])>

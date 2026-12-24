@@ -23,6 +23,10 @@ class ManageLoyaltyCards extends ManageRecords
     protected function getHeaderActions(): array
     {
         return [
+            Action::make('newCustomer')
+                ->label(__('app.new_customer'))
+                ->icon(Heroicon::OutlinedUserPlus)
+                ->url(fn (): string => ScanCard::getUrl(['action' => 'registerCustomer'])),
             Action::make('export')
                 ->label(__('app.export_customers'))
                 ->icon(Heroicon::OutlinedArrowDownTray)
@@ -32,10 +36,6 @@ class ManageLoyaltyCards extends ManageRecords
 
                     return CustomerExport::download(Filament::getTenant());
                 }),
-            Action::make('newCustomer')
-                ->label(__('app.new_customer'))
-                ->icon(Heroicon::OutlinedUserPlus)
-                ->url(fn (): string => ScanCard::getUrl(['action' => 'registerCustomer'])),
         ];
     }
 }

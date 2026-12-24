@@ -244,7 +244,7 @@ class AdminExperienceTest extends TestCase
             ->callAction('createPasswordLink', data: ['owner' => $owner->id])
             ->assertActionMounted('showPasswordLink');
 
-        $url = $page->get('mountedActions')[0]['arguments']['url'];
+        $url = $page->get('passwordLink')['url'];
         $page->assertMountedActionModalSee($url);
         $this->assertStringContainsString('/app/password-reset/reset', $url);
 
@@ -259,6 +259,17 @@ class AdminExperienceTest extends TestCase
             ->assertHasNoFormErrors();
 
         $this->assertTrue(Hash::check('a-new-strong-pass', $owner->refresh()->password));
+    }
+
+    public function test_a_link_sent_to_the_admin_cannot_open_the_window_with_a_password_link(): void
+    {
+        $shop = $this->shopOnPlan(MerchantStatus::Active, 1);
+        $this->actingAsAdmin();
+
+        Livewire::test(ViewMerchant::class, ['record' => $shop->getRouteKey()])
+            ->call('mountAction', 'showPasswordLink', ['name' => 'Ali', 'url' => 'https://forged.example/reset'])
+            ->assertSet('mountedActions', [])
+            ->assertDontSee('forged.example');
     }
 
     public function test_a_plan_with_a_retired_feature_key_can_still_be_saved(): void

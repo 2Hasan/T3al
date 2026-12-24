@@ -30,7 +30,7 @@ class RegisterMerchant extends RegisterTenant
      */
     public static function rememberPlan(mixed $slug): void
     {
-        $plan = is_string($slug) ? Plan::query()->offered()->where('slug', $slug)->first() : null;
+        $plan = Plan::query()->offered()->get()->firstWhere('slug', '===', $slug);
 
         if ($plan !== null) {
             session([self::CHOSEN_PLAN => $plan->id]);

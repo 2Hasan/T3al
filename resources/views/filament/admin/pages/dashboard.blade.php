@@ -9,7 +9,7 @@
 @endphp
 
 <x-filament-panels::page>
-    <section class="grid gap-6 rounded-panel bg-mint-200 p-6 text-mint-950 sm:p-8 lg:grid-cols-[1fr_auto] lg:items-end dark:bg-mint-900 dark:text-mint-50">
+    <section class="grid gap-6 rounded-panel bg-mint-200 p-6 text-mint-950 sm:p-8 md:grid-cols-[1fr_auto] md:items-end dark:bg-mint-900 dark:text-mint-50">
         <div class="min-w-0">
             <h1 class="text-sm font-normal">{{ __('app.collected_this_month') }}</h1>
             <p class="mt-1 text-4xl leading-tight font-bold break-words sm:text-5xl">{{ Money::format($collected) }}</p>
@@ -29,8 +29,8 @@
         <x-ui.stat :label="__('app.stats_suspended')" :value="number_format($shops['suspended'])" :hint="__('app.stats_suspended_help')" icon="heroicon-o-pause-circle" tone="bad" :href="$filtered('status', ['value' => 'suspended'])" />
     </div>
 
-    <div class="grid gap-5 lg:grid-cols-3">
-        <div class="flex min-w-0 flex-col gap-5 lg:col-span-2">
+    <div class="grid gap-5 wide:grid-cols-3">
+        <div class="flex min-w-0 flex-col gap-5 wide:col-span-2">
             <x-ui.card :title="__('app.shops_ending_soon')" :description="trans_choice('app.shops_ending_soon_help', \App\Models\Merchant::ENDING_SOON_DAYS, ['count' => \App\Models\Merchant::ENDING_SOON_DAYS])" flush>
                 @if ($endingSoon->isEmpty())
                     <x-ui.empty icon="heroicon-o-check-circle" :title="__('app.none_ending_soon')" :text="__('app.none_ending_soon_help')" />
@@ -61,7 +61,7 @@
             </x-ui.card>
         </div>
 
-        <div class="min-w-0 space-y-5">
+        <div class="grid min-w-0 items-start gap-5 md:grid-cols-2 wide:grid-cols-1">
             <x-ui.card :title="__('app.recent_payments')" flush>
                 <x-slot:actions>
                     <a href="{{ PaymentResource::getUrl() }}" class="inline-flex min-h-11 items-center text-sm font-semibold text-link hover:underline">{{ __('app.view_all') }}</a>

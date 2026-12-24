@@ -22,7 +22,7 @@
                     <div class="grid w-full grid-cols-[3fr_2fr] gap-3 rounded-t-card border-x-8 border-t-8 border-mint-950 bg-canvas p-3 sm:p-4">
                         <div class="rounded-card bg-mint-800 p-3 text-white sm:p-4">
                             <p class="text-sm font-semibold">{{ __('app.lane_ready') }}</p>
-                            <div class="mt-3 grid grid-cols-2 gap-2 pb-6 text-2xl font-bold tabular-nums sm:text-3xl">
+                            <div class="mt-3 grid gap-2 pb-6 text-2xl font-bold tabular-nums min-[22rem]:grid-cols-2 sm:text-3xl">
                                 <span class="rounded-xl bg-white py-3 text-center text-mint-950">25</span>
                                 <span class="rounded-xl bg-white py-3 text-center text-mint-950">23</span>
                             </div>

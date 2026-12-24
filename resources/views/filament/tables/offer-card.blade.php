@@ -20,6 +20,6 @@
         </span>
         <x-ui.pill :tone="$offer->is_active ? 'good' : 'neutral'">{{ $offer->is_active ? __('app.running') : __('app.paused') }}</x-ui.pill>
     </div>
-    <h3 class="mt-4 font-semibold break-words text-ink">{{ $offer->name }}</h3>
+    <h2 class="mt-4 font-semibold break-words text-ink">{{ $offer->name }}</h2>
     <p class="mt-1 text-sm leading-relaxed text-muted">{{ $offer->summary() }}</p>
 </div>

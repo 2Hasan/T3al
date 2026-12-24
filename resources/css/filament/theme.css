@@ -8,8 +8,11 @@
 @source '../../../resources/views/filament';
 @source '../../../resources/views/components';
 
-/* Filament draws every corner from these three values, so this rounds the whole panel. */
+/* Filament draws every corner from the three radius values, so this rounds the whole panel.
+   "wide" is where the menu leaves enough room for a main and a side column. Below it, from "md",
+   a page stands in two equal halves or in one column. */
 @theme {
+    --breakpoint-wide: 72rem;
     --radius-md: 0.625rem;
     --radius-lg: 0.875rem;
     --radius-xl: 1.25rem;
@@ -21,6 +24,7 @@
 .fi-body {
     background-color: var(--canvas);
     color: var(--ink);
+    overflow-wrap: break-word;
     text-wrap: pretty;
 }
 
@@ -47,6 +51,7 @@
     font-weight: 700;
     line-height: 1.35;
     letter-spacing: 0;
+    overflow-wrap: anywhere;
 }
 
 .fi-header-subheading {
@@ -114,6 +119,17 @@
 .fi-tenant-menu-trigger-tenant-name {
     color: var(--ink);
     font-weight: 600;
+}
+
+/* A long name takes two lines and is then cut. It never leaves the menu. */
+.fi-tenant-menu-trigger-text,
+.fi-sidebar .fi-user-menu-trigger .fi-user-menu-trigger-text {
+    display: -webkit-box;
+    min-width: 0;
+    overflow: hidden;
+    overflow-wrap: anywhere;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
 }
 
 .fi-tenant-menu-trigger .fi-avatar,
@@ -373,6 +389,22 @@
         padding: 0.875rem 1rem;
     }
 
+    /* The space around the words belongs to the row too, so a finger anywhere on it opens it. */
+    .fi-ta-table-stacked-on-mobile > tbody > tr.fi-ta-row.fi-clickable {
+        position: relative;
+    }
+
+    .fi-ta-table-stacked-on-mobile > tbody > tr.fi-ta-row.fi-clickable > .phone-lead :is(a, button).fi-ta-col::after {
+        content: '';
+        position: absolute;
+        inset: 0;
+    }
+
+    .fi-ta-table-stacked-on-mobile > tbody > tr.fi-ta-row > .fi-ta-cell:has(> .fi-ta-actions) {
+        position: relative;
+        z-index: 1;
+    }
+
     .fi-ta-table-stacked-on-mobile > tbody > tr.fi-ta-row > .fi-ta-cell {
         order: 4;
         grid-column: span 2;
@@ -387,7 +419,7 @@
         line-height: 1.5;
     }
 
-    .fi-ta-table-stacked-on-mobile > tbody > tr.fi-ta-row > .fi-ta-cell:not(.phone-lead) .fi-ta-text-item {
+    .fi-ta-table-stacked-on-mobile > tbody > tr.fi-ta-row > .fi-ta-cell:not(.phone-lead) :is(.fi-ta-text-item, .fi-ta-text-description) {
         font-size: 0.8125rem;
     }
 
@@ -461,6 +493,24 @@
     .fi-ta-filters-dropdown .fi-dropdown-trigger .fi-btn {
         gap: 0;
         padding-inline: 0.75rem;
+        font-size: 0;
+    }
+}
+
+/* The finger-sized area of a link reaches into the row's own padding, so all rows keep one height. */
+@media (min-width: 40rem) and (max-width: 63.99rem) {
+    .fi-ta-cell > .fi-ta-actions > .fi-link {
+        margin-block: -0.75rem;
+    }
+}
+
+/* Between phones and laptops a row's main action shows its picture only, so the table fits. */
+@media (min-width: 40rem) and (max-width: 79.99rem) {
+    .fi-ta-actions .icon-on-tablets {
+        justify-content: center;
+        gap: 0;
+        min-width: 2.75rem;
+        min-height: 2.75rem;
         font-size: 0;
     }
 }
@@ -725,11 +775,13 @@
     color: var(--ink);
     font-size: 1.125rem;
     line-height: 1.5;
+    overflow-wrap: anywhere;
 }
 
 .fi-modal > .fi-modal-window-ctn > .fi-modal-window .fi-modal-description {
     color: var(--muted);
     line-height: 1.7;
+    overflow-wrap: anywhere;
 }
 
 /* The main button comes first in every window. Questions are written with it last. */
@@ -945,6 +997,11 @@
         padding-bottom: calc(5.5rem + env(safe-area-inset-bottom));
     }
 
+    /* A control reached with the keyboard stops between the two bars, not behind them. */
+    html:has(> .fi-body-has-navigation) {
+        scroll-padding-block: 5rem calc(6.5rem + env(safe-area-inset-bottom));
+    }
+
     .fi-page-header-main-ctn {
         padding-block: 1rem 1.5rem;
     }
@@ -977,7 +1034,8 @@
         font-size: 1rem;
     }
 
-    .fi-fo-checkbox-list-option {
+    .fi-fo-checkbox-list-option,
+    .fi-fo-field-label:has(> .fi-checkbox-input) {
         min-height: 2.75rem;
         align-items: center;
     }

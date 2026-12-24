@@ -10,8 +10,8 @@
 @endphp
 
 <x-filament-panels::page>
-    <div class="grid items-start gap-5 lg:grid-cols-5">
-        <div class="min-w-0 space-y-5 lg:col-span-2">
+    <div class="grid items-start gap-5 md:grid-cols-2 wide:grid-cols-5">
+        <div class="min-w-0 space-y-5 wide:col-span-2">
             <x-loyalty-card
                 :shop="$card->merchant->name"
                 :logo="$card->merchant->logoUrl()"
@@ -50,17 +50,17 @@
             </section>
         </div>
 
-        <div class="min-w-0 space-y-5 lg:col-span-3">
-            <dl class="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        <div class="min-w-0 space-y-5 wide:col-span-3">
+            <dl class="grid grid-cols-2 gap-3 sm:max-md:grid-cols-4 wide:grid-cols-4">
                 @foreach ([
                     [__('app.visits'), number_format($visits)],
                     [__('app.lifetime_stamps'), number_format($card->lifetime_stamps)],
                     [__('app.rewards_available'), number_format($card->rewards_available)],
                     [__('app.rewards_redeemed'), number_format($card->rewards_redeemed)],
                 ] as [$label, $value])
-                    <div class="card p-4">
+                    <div class="card flex flex-col justify-between gap-2 p-4">
                         <dt class="text-sm text-muted">{{ $label }}</dt>
-                        <dd class="mt-2 text-2xl font-bold text-ink">{{ $value }}</dd>
+                        <dd class="text-2xl font-bold text-ink">{{ $value }}</dd>
                     </div>
                 @endforeach
             </dl>

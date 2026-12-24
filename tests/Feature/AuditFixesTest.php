@@ -6,6 +6,7 @@ use App\Enums\MerchantRole;
 use App\Filament\Pages\ScanCard;
 use App\Filament\Pages\Team;
 use App\Filament\Resources\LoyaltyCards\Pages\ViewLoyaltyCard;
+use App\Mail\TeamInvitation;
 use App\Models\AppSetting;
 use App\Models\LoyaltyCard;
 use App\Models\LoyaltyProgram;
@@ -31,22 +32,26 @@ class AuditFixesTest extends TestCase
         $this->assertStringContainsString("frame-ancestors 'self'", $response->headers->get('Content-Security-Policy'));
     }
 
-    public function test_a_shop_cannot_send_more_than_the_daily_invitation_limit(): void
+    public function test_an_owner_has_one_daily_limit_of_invitations_for_all_their_shops(): void
     {
         Mail::fake();
         config(['mail.default' => 'smtp']);
         AppSetting::storeMail(['host' => 'smtp.example.com', 'port' => 587, 'encryption' => 'tls', 'from_address' => 'hello@example.com', 'from_name' => 'T3al']);
-        $shop = Merchant::factory()->create();
-        $owner = $this->memberOf($shop, MerchantRole::Owner);
-        $this->actingInPanel($owner, $shop);
+        [$first, $second] = Merchant::factory()->count(2)->create();
+        $owner = $this->memberOf($first, MerchantRole::Owner);
+        $second->users()->attach($owner, ['role' => MerchantRole::Owner->value]);
 
-        for ($i = 0; $i < Team::INVITES_PER_DAY; $i++) {
-            RateLimiter::hit('team-invites:'.$shop->id, 86400);
+        $this->actingInPanel($owner, $first);
+        foreach (range(1, Team::INVITES_PER_DAY) as $number) {
+            Livewire::test(Team::class)->callAction('invite', ['email' => "person{$number}@example.com"]);
         }
 
-        Livewire::test(Team::class)->callAction('invite', ['email' => 'late@example.com']);
+        $this->actingInPanel($owner, $second);
+        Livewire::test(Team::class)
+            ->callAction('invite', ['email' => 'late@example.com'])
+            ->assertNotified(__('app.team_invite_limit', ['max' => Team::INVITES_PER_DAY]));
 
-        Mail::assertNothingSent();
+        Mail::assertSent(TeamInvitation::class, Team::INVITES_PER_DAY);
     }
 
     public function test_the_owner_can_renew_a_card_link_and_the_old_link_stops_working(): void

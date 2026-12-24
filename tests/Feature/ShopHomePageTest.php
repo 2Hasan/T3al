@@ -89,6 +89,21 @@ class ShopHomePageTest extends TestCase
         Livewire::test(Dashboard::class)->assertSee(__('app.stamps_this_week'))->assertDontSee(__('app.orders_this_week'));
     }
 
+    public function test_the_chart_is_left_out_after_two_weeks_without_a_stamp(): void
+    {
+        $shop = $this->shopWith();
+        $this->stampFor($shop);
+        $this->actingAsOwnerOf($shop);
+
+        $this->travel(10)->days();
+        Livewire::test(Dashboard::class)->assertSee(__('app.stamps_this_week'));
+
+        $this->travel(10)->days();
+        Livewire::test(Dashboard::class)
+            ->assertSee(__('app.latest_operations'))
+            ->assertDontSee(__('app.stamps_this_week'));
+    }
+
     public function test_orders_nobody_closed_are_left_out_of_the_figures(): void
     {
         $shop = $this->shopWith(['order_queue']);

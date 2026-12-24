@@ -6,6 +6,7 @@ use App\Mail\ResetPassword as ResetPasswordMail;
 use App\Models\User;
 use App\Support\Digits;
 use App\Support\MailSettings;
+use App\Support\SiteAddress;
 use Filament\Actions\Action;
 use Filament\Auth\Notifications\ResetPassword;
 use Filament\Facades\Filament;
@@ -46,7 +47,7 @@ class AppServiceProvider extends ServiceProvider
 
         ResetPassword::toMailUsing(
             fn (User $user, string $token): ResetPasswordMail => (new ResetPasswordMail(
-                Filament::getPanel('merchant')->getResetPasswordUrl($token, $user),
+                SiteAddress::inMessages(fn (): string => Filament::getPanel('merchant')->getResetPasswordUrl($token, $user)),
             ))->to($user->email),
         );
 
@@ -55,7 +56,7 @@ class AppServiceProvider extends ServiceProvider
 
         // Every table prints dates, numbers and its filter button the same way.
         Table::configureUsing(fn (Table $table): Table => $table
-            ->defaultIsoDateDisplayFormat('D MMMM YYYY')
+            ->defaultIsoDateDisplayFormat('D MMM YYYY')
             ->defaultIsoDateTimeDisplayFormat(__('app.date_time_format'))
             ->defaultNumberLocale('en')
             // The search box already shows what was searched for.

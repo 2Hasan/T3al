@@ -181,6 +181,17 @@ class ReadyOrdersTest extends TestCase
         $this->assertCount(0, $page->get('lanes')['preparing']);
     }
 
+    public function test_the_question_before_cancelling_an_order_offers_to_keep_it(): void
+    {
+        $shop = $this->shopWith();
+        $order = Order::factory()->create(['merchant_id' => $shop->id]);
+        $this->actingAsStaffOf($shop);
+
+        Livewire::test(ManageOrders::class)
+            ->mountAction(TestAction::make('cancelOrder')->arguments(['order' => $order->id]))
+            ->assertMountedActionModalSee('إبقاء الطلب');
+    }
+
     public function test_orders_left_open_for_hours_leave_the_lanes_and_can_be_closed_at_once(): void
     {
         $shop = $this->shopWith();
