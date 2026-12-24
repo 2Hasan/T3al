@@ -25,7 +25,7 @@ class LoyaltyCardTest extends TestCase
         Http::preventStrayRequests();
     }
 
-    public function test_signing_up_creates_a_customer_a_card_and_an_apple_wallet_pass(): void
+    public function test_signing_up_creates_a_customer_and_a_card(): void
     {
         $program = LoyaltyProgram::factory()->create();
 
@@ -33,11 +33,6 @@ class LoyaltyCardTest extends TestCase
 
         $this->assertSame('97336123456', $card->customer->phone);
         $this->assertSame(0, $card->stamps);
-
-        $pass = $card->firstApplePass();
-        $this->assertNotNull($pass);
-        $this->assertSame('0 / 10', $this->passField($pass->content, 'primaryFields', 'stamps'));
-        $this->assertSame($card->code, $pass->content['barcodes'][0]['message']);
     }
 
     public function test_signing_up_twice_with_the_same_number_returns_the_same_card(): void
@@ -50,10 +45,9 @@ class LoyaltyCardTest extends TestCase
 
         $this->assertTrue($first->is($second));
         $this->assertSame(1, LoyaltyCard::count());
-        $this->assertCount(1, $second->mobilePasses);
     }
 
-    public function test_adding_a_stamp_updates_the_card_logs_the_activity_and_refreshes_the_pass(): void
+    public function test_adding_a_stamp_updates_the_card_and_logs_the_activity(): void
     {
         $staff = User::factory()->create();
         $card = app(IssueLoyaltyCard::class)->handle(LoyaltyProgram::factory()->create(), 'Ali', '36000001');
@@ -68,7 +62,6 @@ class LoyaltyCardTest extends TestCase
             'user_id' => $staff->id,
             'type' => CardActivityType::Stamp->value,
         ]);
-        $this->assertSame('1 / 10', $this->passField($card->firstApplePass()->content, 'primaryFields', 'stamps'));
     }
 
     public function test_filling_the_card_unlocks_a_reward_and_carries_extra_stamps_over(): void
@@ -81,9 +74,6 @@ class LoyaltyCardTest extends TestCase
 
         $this->assertSame(2, $card->stamps);
         $this->assertSame(1, $card->rewards_available);
-        $pass = $card->firstApplePass();
-        $this->assertSame('2 / 5', $this->passField($pass->content, 'primaryFields', 'stamps'));
-        $this->assertSame('1', $this->passField($pass->content, 'headerFields', 'rewards'));
     }
 
     public function test_stamp_quantity_is_limited_per_scan(): void
@@ -118,15 +108,5 @@ class LoyaltyCardTest extends TestCase
         $this->expectException(NoRewardAvailable::class);
 
         app(RedeemReward::class)->handle($card, User::factory()->create());
-    }
-
-    /**
-     * @param  array<string, mixed>  $content
-     */
-    private function passField(array $content, string $zone, string $key): ?string
-    {
-        $field = collect($content['storeCard'][$zone] ?? [])->firstWhere('key', $key);
-
-        return $field['value'] ?? null;
     }
 }

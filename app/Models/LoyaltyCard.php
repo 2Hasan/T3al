@@ -51,6 +51,15 @@ class LoyaltyCard extends Model
     }
 
     /**
+     * The stamps out of the number needed, such as "3/10". Without spaces, so it reads in the same
+     * order in Arabic.
+     */
+    public function progress(): string
+    {
+        return $this->stamps.'/'.$this->loyaltyProgram->stamps_required;
+    }
+
+    /**
      * The customer's wallet card on this platform. Copies made before the card link was
      * renewed are expired and do not count.
      */

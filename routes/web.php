@@ -2,11 +2,13 @@
 
 use App\Http\Controllers\CardController;
 use App\Http\Controllers\CardNotificationController;
+use App\Http\Controllers\CardPictureController;
 use App\Http\Controllers\HomeController;
 use App\Http\Controllers\InvitationController;
 use App\Http\Controllers\LocaleController;
 use App\Http\Controllers\OrderDisplayController;
 use App\Http\Controllers\ShopLogoController;
+use App\Http\Controllers\WalletTrialController;
 use App\Http\Middleware\RequireWallet;
 use Illuminate\Support\Facades\Route;
 
@@ -36,6 +38,15 @@ Route::middleware('throttle:public-pages')->group(function () {
 });
 
 Route::get('/shops/{merchant:slug}/logo', ShopLogoController::class)->name('shops.logo');
+
+// The sample card that the administrator opens on a phone from the wallet settings.
+Route::middleware('throttle:public-pages')->get('/wallet-trial/{platform}', WalletTrialController::class)->name('wallet.trial');
+
+// The pictures of wallet cards. Google fetches them from the signed addresses that this site gives it.
+Route::middleware(['throttle:wallet-pictures', 'signed:relative'])->group(function () {
+    Route::get('/pictures/stamps.png', [CardPictureController::class, 'stamps'])->name('pictures.stamps');
+    Route::get('/pictures/logo.png', [CardPictureController::class, 'logo'])->name('pictures.logo');
+});
 
 // Team invitations: the link sent by email to someone invited to a shop's team.
 Route::middleware('throttle:30,1')->group(function () {

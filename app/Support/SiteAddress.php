@@ -31,6 +31,14 @@ final class SiteAddress
     }
 
     /**
+     * Whether APP_URL is a secure address. Phones and wallets ask no other one for updates.
+     */
+    public static function isSecure(): bool
+    {
+        return str_starts_with((string) config('app.url'), 'https://');
+    }
+
+    /**
      * Whether APP_URL is the address that people really open.
      */
     public static function isCurrent(): bool

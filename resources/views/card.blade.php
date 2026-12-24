@@ -14,20 +14,23 @@
     <section class="card mt-4 px-6 py-6 text-center">
         <h2 class="text-lg font-semibold">{{ __('app.show_code') }}</h2>
         <p class="mt-1 text-sm text-muted">{{ __('app.show_code_text') }}</p>
-        <img src="{{ $qrCode }}" alt="{{ __('app.card_qr') }}" width="280" height="280" class="mx-auto mt-3 w-full max-w-70">
-        <p class="mt-3 text-sm text-muted">{{ __('app.show_code_fallback') }}</p>
-    </section>
+        <img src="{{ $qrCode }}" alt="{{ __('app.card_qr') }}" width="280" height="280" class="mx-auto mt-2 w-full max-w-70">
+        <p class="text-sm text-muted">{{ __('app.show_code_fallback') }}</p>
 
-    @if ($appleWalletEnabled || $googleWalletEnabled)
-        <div class="mt-4 grid gap-3">
-            @if ($appleWalletEnabled)
-                <a href="{{ route('cards.apple', $card) }}" class="btn btn-lg bg-black text-white hover:bg-neutral-800">@svg('heroicon-o-wallet', 'size-6', ['aria-hidden' => 'true']) {{ __('app.add_to_apple') }}</a>
-            @endif
-            @if ($googleWalletEnabled)
-                <a href="{{ route('cards.google', $card) }}" class="btn btn-lg btn-line">@svg('heroicon-o-wallet', 'size-6', ['aria-hidden' => 'true']) {{ __('app.add_to_google') }}</a>
-            @endif
-        </div>
-    @endif
+        @if ($wallets !== [])
+            <div id="wallet" class="mt-5 border-t border-line pt-5">
+                <p class="text-sm text-muted">{{ __('app.wallet_keep') }}</p>
+                <div class="mt-4 flex flex-wrap justify-center gap-4">
+                    @foreach ($wallets as $wallet)
+                        <x-wallet-button :$wallet :href="route('cards.'.$wallet, $card)" />
+                    @endforeach
+                </div>
+                @if (session('walletFailed'))
+                    <p role="alert" class="field-error mt-3">{{ __('app.wallet_add_failed') }}</p>
+                @endif
+            </div>
+        @endif
+    </section>
 
     @if ($pushKey)
         {{-- Filled in by the script, because only the browser knows what this phone can do. --}}

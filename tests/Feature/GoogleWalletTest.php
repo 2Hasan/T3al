@@ -3,11 +3,14 @@
 namespace Tests\Feature;
 
 use App\Actions\AddStamp;
+use App\Actions\DeleteCustomer;
 use App\Actions\IssueLoyaltyCard;
 use App\Actions\RenewCardLink;
 use App\Models\LoyaltyCard;
 use App\Models\LoyaltyProgram;
 use App\Models\User;
+use App\Support\CardPicture;
+use GuzzleHttp\Promise\PromiseInterface;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Factory as HttpClient;
 use Illuminate\Http\Client\Request;
@@ -30,16 +33,17 @@ class GoogleWalletTest extends TestCase
         openssl_pkey_export(openssl_pkey_new(['private_key_bits' => 2048]), $privateKey);
 
         config([
+            'app.url' => 'https://cards.example.com',
             'mobile-pass.google.issuer_id' => self::ISSUER_ID,
             'mobile-pass.google.service_account_key' => json_encode([
                 'type' => 'service_account',
                 'client_email' => 'wallet@test-project.iam.gserviceaccount.com',
                 'private_key' => $privateKey,
             ]),
-            'services.google_wallet.logo_url' => 'https://cdn.example.com/logo.png',
         ]);
 
         cache()->put('mobile-pass.google.access-token', 'test-token', 3600);
+        $this->withoutDefer();
         Http::preventStrayRequests();
         Http::fake(['walletobjects.googleapis.com/*' => Http::response(['id' => 'ok'])]);
     }
@@ -47,11 +51,21 @@ class GoogleWalletTest extends TestCase
     /**
      * The first fake that matches an address answers, so a new client is needed to change the answer.
      */
-    private function googleIsDown(): void
+    private function googleAnswers(PromiseInterface $answer): void
     {
         Http::swap(new HttpClient);
         Http::preventStrayRequests();
-        Http::fake(['walletobjects.googleapis.com/*' => Http::response(['error' => 'down'], 500)]);
+        Http::fake(['walletobjects.googleapis.com/*' => $answer]);
+    }
+
+    private function googleIsDown(): void
+    {
+        $this->googleAnswers(Http::response(['error' => 'down'], 500));
+    }
+
+    private function googleWorks(): void
+    {
+        $this->googleAnswers(Http::response(['id' => 'ok']));
     }
 
     public function test_the_card_page_shows_the_google_button_only_when_google_is_configured(): void
@@ -78,12 +92,13 @@ class GoogleWalletTest extends TestCase
         Http::assertSent(fn (Request $request) => str_ends_with($request->url(), '/loyaltyClass')
             && $request['id'] === $classId
             && $request['programName'] === 'بطاقة القهوة'
-            && $request['programLogo']['sourceUri']['uri'] === 'https://cdn.example.com/logo.png'
+            && $request['programLogo']['sourceUri']['uri'] === CardPicture::logoUrl($program)
             && $request['hexBackgroundColor'] === '#3B2416');
         Http::assertSent(fn (Request $request) => str_ends_with($request->url(), '/loyaltyObject')
             && $request['classId'] === $classId
             && $request['accountId'] === $card->code
-            && $request['loyaltyPoints']['balance']['string'] === '3 / 10'
+            && $request['loyaltyPoints']['balance']['string'] === '3/10'
+            && $request['heroImage']['sourceUri']['uri'] === CardPicture::stampsUrl($card)
             && $request['barcode']['value'] === $card->code);
 
         $this->assertNotNull($card->firstGooglePass());
@@ -110,21 +125,71 @@ class GoogleWalletTest extends TestCase
 
         Http::assertSent(fn (Request $request) => $request->method() === 'PATCH'
             && str_contains($request->url(), '/loyaltyObject/')
-            && $request['loyaltyPoints']['balance']['string'] === '1 / 10'
-            && $request['secondaryLoyaltyPoints']['balance']['string'] === '0');
+            && $request['loyaltyPoints']['balance']['string'] === '1/10'
+            && $request['secondaryLoyaltyPoints']['balance']['string'] === '0'
+            && $request['notifyPreference'] === 'NOTIFY_ON_UPDATE');
     }
 
-    public function test_editing_the_program_resyncs_the_google_class_on_the_next_update(): void
+    public function test_the_words_on_the_card_come_in_both_languages(): void
     {
-        $card = app(IssueLoyaltyCard::class)->handle(LoyaltyProgram::factory()->create(), 'Ali', '36000002');
+        $this->withUnencryptedCookie('locale', 'en')->get(route('cards.google', LoyaltyCard::factory()->create()));
+
+        Http::assertSent(fn (Request $request) => str_ends_with($request->url(), '/loyaltyObject')
+            && $request['loyaltyPoints']['label'] === 'الأختام'
+            && $request['loyaltyPoints']['localizedLabel']['translatedValues'] === [['language' => 'en', 'value' => 'Stamps']]
+            && $request['textModulesData'][0]['header'] === 'المكافأة');
+    }
+
+    public function test_a_new_design_reaches_google_at_once(): void
+    {
+        $card = LoyaltyCard::factory()->create();
         $this->get(route('cards.google', $card));
 
-        $this->travel(1)->minute();
         $card->loyaltyProgram->update(['name' => 'بطاقة جديدة']);
+        $card->merchant->update(['name' => 'مقهى البحر']);
+
+        Http::assertSent(fn (Request $request) => str_ends_with($request->url(), '/loyaltyClass')
+            && $request['programName'] === 'بطاقة جديدة');
+        Http::assertSent(fn (Request $request) => str_ends_with($request->url(), '/loyaltyClass')
+            && $request['issuerName'] === 'مقهى البحر');
+    }
+
+    public function test_a_design_that_did_not_reach_google_goes_with_the_next_stamp(): void
+    {
+        $card = LoyaltyCard::factory()->create();
+        $this->get(route('cards.google', $card));
+        Exceptions::fake();
+        $this->googleIsDown();
+        $card->loyaltyProgram->update(['name' => 'بطاقة جديدة']);
+        $this->googleWorks();
+
         app(AddStamp::class)->handle($card, User::factory()->create());
 
         Http::assertSent(fn (Request $request) => str_ends_with($request->url(), '/loyaltyClass')
             && $request['programName'] === 'بطاقة جديدة');
+    }
+
+    public function test_the_design_is_not_sent_again_with_every_stamp(): void
+    {
+        $card = LoyaltyCard::factory()->create();
+        $this->get(route('cards.google', $card));
+
+        app(AddStamp::class)->handle($card, User::factory()->create());
+        app(AddStamp::class)->handle($card, User::factory()->create());
+
+        $this->assertCount(1, Http::recorded(fn (Request $request) => str_contains($request->url(), '/loyaltyClass')));
+    }
+
+    public function test_a_google_outage_brings_the_customer_back_with_a_message(): void
+    {
+        $card = LoyaltyCard::factory()->create();
+        Exceptions::fake();
+        $this->googleIsDown();
+
+        $this->get(route('cards.google', $card))->assertRedirect(route('cards.show', $card).'#wallet');
+
+        $this->get(route('cards.show', $card))->assertSeeInOrder(['id="wallet"', __('app.wallet_add_failed')], false);
+        Exceptions::assertReportedCount(1);
     }
 
     public function test_a_google_outage_does_not_undo_a_stamp(): void
@@ -153,7 +218,6 @@ class GoogleWalletTest extends TestCase
             && $request['state'] === 'EXPIRED');
         $this->assertNotSame($oldCode, $card->code);
         $this->assertNull($card->walletPass(Platform::Google));
-        $this->assertStringContainsString($card->code, json_encode($card->walletPass(Platform::Apple)->content));
 
         $this->get(route('cards.google', $card))->assertRedirectContains('https://pay.google.com/gp/v/save/');
 
@@ -173,6 +237,55 @@ class GoogleWalletTest extends TestCase
         Exceptions::assertReportedCount(1);
         $this->assertNull($card->walletPass(Platform::Google));
         $this->get(route('cards.show', $oldCode))->assertNotFound();
+    }
+
+    public function test_deleting_a_customer_empties_the_card_that_google_keeps(): void
+    {
+        $card = app(IssueLoyaltyCard::class)->handle(LoyaltyProgram::factory()->create(), 'Ali', '36000007');
+        $this->get(route('cards.google', $card));
+
+        app(DeleteCustomer::class)->handle($card->customer);
+
+        Http::assertSent(fn (Request $request) => $request->method() === 'PATCH'
+            && str_ends_with($request->url(), "-card-{$card->code}")
+            && $request['state'] === 'EXPIRED'
+            && $request['accountName'] === null
+            && $request['loyaltyPoints'] === null
+            && $request['linksModuleData'] === null);
+    }
+
+    public function test_a_slow_google_does_not_keep_a_customer_waiting_for_long(): void
+    {
+        $waits = [];
+        Http::fake(function (Request $request, array $options) use (&$waits) {
+            $waits[] = $options['timeout'];
+
+            return Http::response(['access_token' => 'token']);
+        });
+        cache()->forget('mobile-pass.google.access-token');
+
+        $this->get(route('cards.google', LoyaltyCard::factory()->create()));
+
+        $this->assertCount(3, $waits, 'Google is asked for a token, the design and the card.');
+        $this->assertLessThanOrEqual(10, max($waits), 'Seconds, for each request.');
+    }
+
+    public function test_a_google_that_does_not_answer_is_not_asked_again_while_the_customer_waits(): void
+    {
+        $card = LoyaltyCard::factory()->create();
+        Exceptions::fake();
+        $asked = 0;
+        Http::swap(new HttpClient);
+        Http::fake(function (Request $request) use (&$asked) {
+            $asked++;
+
+            return Http::failedConnection('cURL error 28: Operation timed out after 8002 milliseconds with 0 bytes received');
+        });
+
+        $this->get(route('cards.google', $card))->assertRedirect(route('cards.show', $card).'#wallet');
+
+        $this->assertSame(1, $asked);
+        Exceptions::assertReportedCount(1);
     }
 
     public function test_cards_issued_without_google_never_call_the_google_api(): void

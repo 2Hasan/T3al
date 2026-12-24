@@ -12,6 +12,7 @@ use App\Models\Merchant;
 use App\Models\Offer;
 use App\Models\Order;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 class CardPageTest extends TestCase
@@ -34,15 +35,6 @@ class CardPageTest extends TestCase
             ->assertSee($card->customer->name)
             ->assertSee(route('cards.apple', $card))
             ->assertDontSee('<form', false);
-    }
-
-    public function test_the_apple_wallet_link_redirects_to_a_signed_pass_download(): void
-    {
-        $card = LoyaltyCard::factory()->create();
-
-        $this->get(route('cards.apple', $card))->assertRedirectContains('/passkit/v1/apple/');
-
-        $this->assertNotNull($card->firstApplePass());
     }
 
     public function test_an_unknown_card_code_is_not_found(): void
@@ -69,6 +61,41 @@ class CardPageTest extends TestCase
             ->assertDontSee(route('cards.apple', $card))
             ->assertDontSee('Wallet');
         $this->get(route('cards.apple', $card))->assertNotFound();
+    }
+
+    /**
+     * @return array<string, array{string, bool, bool}>
+     */
+    public static function devices(): array
+    {
+        return [
+            'an iPhone' => ['Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.5 Mobile/15E148 Safari/604.1', true, false],
+            'an Android phone' => ['Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/137.0.0.0 Mobile Safari/537.36', false, true],
+            'a computer' => ['Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.5 Safari/605.1.15', true, true],
+        ];
+    }
+
+    #[DataProvider('devices')]
+    public function test_each_phone_is_offered_the_wallet_it_has(string $device, bool $seesApple, bool $seesGoogle): void
+    {
+        config(['mobile-pass.google.issuer_id' => '3388000000000000001', 'mobile-pass.google.service_account_key' => '{}']);
+        $card = LoyaltyCard::factory()->create();
+
+        $page = $this->withHeader('User-Agent', $device)->get(route('cards.show', $card))->assertOk()->getContent();
+
+        $this->assertSame($seesApple, str_contains($page, route('cards.apple', $card)));
+        $this->assertSame($seesGoogle, str_contains($page, route('cards.google', $card)));
+    }
+
+    public function test_an_android_phone_sees_nothing_about_wallets_when_only_apple_is_set_up(): void
+    {
+        $card = LoyaltyCard::factory()->create();
+
+        $this->withHeader('User-Agent', self::devices()['an Android phone'][0])
+            ->get(route('cards.show', $card))
+            ->assertOk()
+            ->assertDontSee('Wallet')
+            ->assertDontSee(__('app.wallet_keep'));
     }
 
     public function test_an_open_page_receives_new_stamps_without_a_refresh(): void

@@ -22,6 +22,12 @@ class AppSetting extends Model
     /** The key pair that identifies this site to browser push services. */
     public const PUSH = 'push';
 
+    /** The certificate that signs cards for Apple Wallet. */
+    public const APPLE_WALLET = 'apple_wallet';
+
+    /** The account that gives out cards in Google Wallet. */
+    public const GOOGLE_WALLET = 'google_wallet';
+
     /**
      * @return array<string, string>
      */

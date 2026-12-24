@@ -25,6 +25,6 @@
                 </a>
             </p>
         @endif
-        <p class="mt-6 text-sm text-muted">{{ __('privacy.updated', ['date' => \Illuminate\Support\Carbon::create(2026, 12, 23)->locale(app()->getLocale())->isoFormat('D MMMM YYYY')]) }}</p>
+        <p class="mt-6 text-sm text-muted">{{ __('privacy.updated', ['date' => \Illuminate\Support\Carbon::create(2026, 12, 24)->locale(app()->getLocale())->isoFormat('D MMMM YYYY')]) }}</p>
     </article>
 </x-public-layout>

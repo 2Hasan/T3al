@@ -4,22 +4,29 @@ namespace App\Actions;
 
 use App\Models\LoyaltyCard;
 use App\Models\LoyaltyProgram;
+use App\Support\Brand;
+use App\Support\CardPicture;
 use App\Support\GoogleWallet;
-use Spatie\LaravelMobilePass\Builders\Google\LoyaltyPassBuilder;
+use App\Support\SiteAddress;
+use Spatie\LaravelMobilePass\Builders\Google\Entities\LocalizedString;
 use Spatie\LaravelMobilePass\Builders\Google\LoyaltyPassClass;
-use Spatie\LaravelMobilePass\Enums\BarcodeType;
+use Spatie\LaravelMobilePass\Enums\PassType;
 use Spatie\LaravelMobilePass\Enums\Platform;
 use Spatie\LaravelMobilePass\Models\MobilePass;
+use Spatie\LaravelMobilePass\Support\Google\GoogleCredentials;
+use Spatie\LaravelMobilePass\Support\Google\GoogleWalletClient;
 
 /**
- * Google Wallet splits a pass in two: one "class" per loyalty program (name, logo,
- * colour) and one "object" per customer card (balance, barcode). This keeps both
- * in step with our database.
+ * Keeps the Google Wallet copy of a loyalty card in step with the card itself. Google splits a
+ * card in two: one "class" per loyalty program (name, logo, colour) and one "object" per customer
+ * card (balance, barcode).
  */
 class SyncGoogleWalletPass
 {
+    public function __construct(private GoogleWalletClient $google) {}
+
     /**
-     * Creates the customer's Google pass, or returns it if it already exists.
+     * The pass for a customer who adds the card to their phone. It is made the first time.
      */
     public function create(LoyaltyCard $card): MobilePass
     {
@@ -29,101 +36,167 @@ class SyncGoogleWalletPass
             return $existingPass;
         }
 
-        $card->loadMissing('loyaltyProgram.merchant', 'customer');
-        $this->syncClass($card->loyaltyProgram);
-
-        $builder = LoyaltyPassBuilder::make()
-            ->setClass($card->loyaltyProgram->googleClassSuffix())
-            ->setObjectSuffix(app()->environment().'-card-'.$card->code)
-            ->setAccountId($card->code)
-            ->setAccountName($card->customer->name)
-            ->setBarcode(BarcodeType::Qr, $card->code, altText: $card->code)
-            ->addTextModule(__('app.reward'), $card->loyaltyProgram->reward_label, 'reward');
-
-        $this->applyBalance($builder, $card);
-
-        if (filled($card->loyaltyProgram->terms)) {
-            $builder->addTextModule(__('app.terms'), $card->loyaltyProgram->terms, 'terms');
+        if ($card->loyaltyProgram->google_class_synced_at === null) {
+            $this->syncClass($card->loyaltyProgram);
         }
 
-        $pass = $builder->save();
-        $card->attachMobilePass($pass);
+        $object = $this->object($card);
+        $this->google->insertObject('loyaltyObject', $object['id'], $object);
+
+        $pass = new MobilePass([
+            'pass_serial' => $object['id'],
+            'type' => PassType::StoreCard->value,
+            'platform' => Platform::Google,
+            'builder_name' => 'loyalty',
+            'content' => [
+                'googleClassType' => 'loyaltyClass',
+                'googleObjectId' => $object['id'],
+                'googleClassId' => $object['classId'],
+                'googleObjectPayload' => $object,
+            ],
+            'images' => [],
+        ]);
+
+        // A sample card is only added to a phone, so there is nothing to keep.
+        if ($card->exists) {
+            $card->attachMobilePass($pass);
+        }
 
         return $pass;
     }
 
     /**
-     * Pushes the card's current balance to the customer's Google pass, if they saved one.
+     * Brings the pass up to date, if the customer has one. Google is told when something on it
+     * changed.
      */
     public function refresh(LoyaltyCard $card): void
     {
         $pass = $card->walletPass(Platform::Google);
 
-        if ($pass === null) {
-            return;
-        }
-
-        $card->loadMissing('loyaltyProgram');
-        $this->syncClass($card->loyaltyProgram);
-
-        $content = $pass->content;
-        $content['googleObjectPayload']['loyaltyPoints'] = $this->stampsPoints($card);
-        $content['googleObjectPayload']['secondaryLoyaltyPoints'] = $this->rewardsPoints($card);
-
-        $pass->update(['content' => $content]);
+        $pass?->update(['content' => [...$pass->content, 'googleObjectPayload' => $this->object($card)]]);
     }
 
     /**
-     * Creates or updates the program's Google class when it is new or was edited
-     * since the last sync (name, colour or reward changes show on every card).
+     * Empties the card that Google keeps, when the customer's data is deleted. Google has no way to
+     * remove a card. The queue does it, and tries again if Google is down.
      */
-    public function syncClass(LoyaltyProgram $program): void
+    public function forget(MobilePass $pass): void
     {
-        if ($program->google_class_synced_at !== null && $program->google_class_synced_at->gte($program->updated_at)) {
+        if (! GoogleWallet::isConfigured()) {
             return;
         }
 
-        $program->loadMissing('merchant');
+        $card = $pass->content['googleObjectPayload'];
+        $emptyCard = [
+            ...array_fill_keys(array_keys($card), null),
+            'id' => $card['id'],
+            'classId' => $card['classId'],
+            'state' => 'EXPIRED',
+        ];
+
+        dispatch(static fn () => app(GoogleWalletClient::class)->patchObject('loyaltyObject', $emptyCard['id'], $emptyCard))->afterCommit();
+    }
+
+    /**
+     * Sends the design of a program to Google, which shows it on every card of the program.
+     */
+    public function syncClass(LoyaltyProgram $program): void
+    {
+        // Until Google has it, the next card or stamp tries again.
+        $this->markSynced($program, false);
 
         LoyaltyPassClass::make($program->googleClassSuffix())
             ->setIssuerName($program->merchant->name)
             ->setProgramName($program->name, 'ar')
-            ->setProgramLogoUrl(GoogleWallet::logoUrl())
-            ->setAccountNameLabel(__('app.name'), 'ar')
-            ->setAccountIdLabel(__('app.card_number'), 'ar')
+            ->setProgramLogoUrl(CardPicture::isPossible()
+                ? CardPicture::logoUrl($program)
+                : SiteAddress::inMessages(fn (): string => Brand::picture('wallet/logo.png')))
+            ->setAccountNameLabel($this->words('name'))
+            ->setAccountIdLabel($this->words('card_number'))
             ->setBackgroundColor($program->background_color)
             ->save();
 
-        $program->forceFill(['google_class_synced_at' => now()])->saveQuietly();
+        $this->markSynced($program, true);
     }
 
-    protected function applyBalance(LoyaltyPassBuilder $builder, LoyaltyCard $card): void
+    private function markSynced(LoyaltyProgram $program, bool $isSynced): void
     {
-        $builder
-            ->setBalanceLabel(__('app.stamps'))
-            ->setBalanceString($this->stampsValue($card))
-            ->setSecondaryBalanceLabel(__('app.rewards'))
-            ->setSecondaryBalanceString((string) $card->rewards_available);
-    }
+        $program->google_class_synced_at = $isSynced ? now() : null;
 
-    /**
-     * @return array{label: string, balance: array{string: string}}
-     */
-    protected function stampsPoints(LoyaltyCard $card): array
-    {
-        return ['label' => __('app.stamps'), 'balance' => ['string' => $this->stampsValue($card)]];
+        if ($program->exists) {
+            LoyaltyProgram::withoutTimestamps(fn () => $program->saveQuietly());
+        }
     }
 
     /**
-     * @return array{label: string, balance: array{string: string}}
+     * Everything Google shows for this customer.
+     *
+     * @return array<string, mixed>
      */
-    protected function rewardsPoints(LoyaltyCard $card): array
+    private function object(LoyaltyCard $card): array
     {
-        return ['label' => __('app.rewards'), 'balance' => ['string' => (string) $card->rewards_available]];
+        $program = $card->loyaltyProgram;
+
+        $object = [
+            'id' => GoogleCredentials::issuerId().'.'.app()->environment().'-card-'.$card->code,
+            'classId' => GoogleCredentials::issuerId().'.'.$program->googleClassSuffix(),
+            'state' => 'ACTIVE',
+            'accountId' => $card->code,
+            'accountName' => $card->customer->name,
+            'barcode' => ['type' => 'QR_CODE', 'value' => $card->code, 'alternateText' => $card->code],
+            'loyaltyPoints' => [
+                ...$this->both('label', 'stamps'),
+                'balance' => ['string' => $card->progress()],
+            ],
+            'secondaryLoyaltyPoints' => [
+                ...$this->both('label', 'rewards_available'),
+                'balance' => ['string' => (string) $card->rewards_available],
+            ],
+            'textModulesData' => [
+                ['id' => 'reward', ...$this->both('header', 'reward'), 'body' => $program->reward_label],
+            ],
+        ];
+
+        if (filled($program->terms)) {
+            $object['textModulesData'][] = ['id' => 'terms', ...$this->both('header', 'terms'), 'body' => $program->terms];
+        }
+
+        if ($card->exists) {
+            $object['linksModuleData'] = ['uris' => [[
+                'id' => 'page',
+                'uri' => SiteAddress::inMessages(fn (): string => route('cards.show', $card)),
+                ...$this->both('description', 'card_page'),
+            ]]];
+        }
+
+        if (CardPicture::isPossible()) {
+            $object['heroImage'] = [
+                'sourceUri' => ['uri' => CardPicture::stampsUrl($card)],
+                'contentDescription' => $this->words('stamps_of', ['count' => $card->stamps, 'total' => $program->stamps_required])->toArray(),
+            ];
+        }
+
+        return $object;
     }
 
-    protected function stampsValue(LoyaltyCard $card): string
+    /**
+     * One of our texts under the two names Google has for it: plain, and with its translation.
+     *
+     * @return array<string, mixed>
+     */
+    private function both(string $name, string $text): array
     {
-        return $card->stamps.' / '.$card->loyaltyProgram->stamps_required;
+        return [$name => __('app.'.$text, locale: 'ar'), 'localized'.ucfirst($name) => $this->words($text)->toArray()];
+    }
+
+    /**
+     * One of our texts in Arabic and English, so each phone shows its own language.
+     *
+     * @param  array<string, int>  $values
+     */
+    private function words(string $text, array $values = []): LocalizedString
+    {
+        return LocalizedString::of(__('app.'.$text, $values, 'ar'), 'ar')
+            ->addTranslation('en', __('app.'.$text, $values, 'en'));
     }
 }

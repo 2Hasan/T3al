@@ -1,0 +1,5 @@
+# The least that OpenSSL needs to make a certificate request. Some hosting servers have no file of their own.
+[req]
+distinguished_name = subject
+
+[subject]

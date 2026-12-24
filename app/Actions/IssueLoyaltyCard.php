@@ -14,8 +14,6 @@ use Illuminate\Support\Facades\DB;
  */
 class IssueLoyaltyCard
 {
-    public function __construct(private SyncWalletPasses $syncWalletPasses) {}
-
     public function handle(LoyaltyProgram $program, string $name, string $phone, ?string $birthday = null): LoyaltyCard
     {
         $card = DB::transaction(function () use ($program, $name, $phone, $birthday): LoyaltyCard {
@@ -37,7 +35,6 @@ class IssueLoyaltyCard
 
         if ($card->wasRecentlyCreated) {
             $card->refresh();
-            $this->syncWalletPasses->handle($card);
         }
 
         return $card;

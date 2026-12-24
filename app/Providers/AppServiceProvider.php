@@ -6,7 +6,9 @@ use App\Mail\ResetPassword as ResetPasswordMail;
 use App\Models\User;
 use App\Support\Digits;
 use App\Support\MailSettings;
+use App\Support\PromptGoogleWalletClient;
 use App\Support\SiteAddress;
+use App\Support\WalletSettings;
 use Filament\Actions\Action;
 use Filament\Auth\Notifications\ResetPassword;
 use Filament\Facades\Filament;
@@ -18,11 +20,13 @@ use Filament\Support\Enums\Alignment;
 use Filament\Tables\Table;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Support\Str;
 use Livewire\Component;
 use Livewire\Livewire;
+use Spatie\LaravelMobilePass\Support\Google\GoogleWalletClient;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -36,6 +40,8 @@ class AppServiceProvider extends ServiceProvider
             ResetPassword::class,
             fn (ResetPassword $notification): ResetPassword => $notification->onConnection('sync'),
         );
+
+        $this->app->bind(GoogleWalletClient::class, PromptGoogleWalletClient::class);
     }
 
     /**
@@ -43,7 +49,16 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
-        MailSettings::apply();
+        // The config cache is a plain file. What the admin panel saves stays in the database, where it
+        // is encrypted, and is read again on every visit.
+        if (! $this->app->runningConsoleCommand('config:cache', 'optimize')) {
+            MailSettings::apply();
+            WalletSettings::apply();
+        }
+
+        // Somebody is usually waiting, and a small server has few hands, so another company that does
+        // not answer is given up on after a few seconds.
+        Http::globalOptions(['connect_timeout' => 3, 'timeout' => 8]);
 
         ResetPassword::toMailUsing(
             fn (User $user, string $token): ResetPasswordMail => (new ResetPasswordMail(
@@ -92,5 +107,8 @@ class AppServiceProvider extends ServiceProvider
 
         // Counted for each page by itself, because everyone inside a shop shares one internet address.
         RateLimiter::for('public-pages', fn (Request $request): Limit => Limit::perMinute(60)->by($request->ip().'|'.$request->path()));
+
+        // Google fetches the wallet pictures of all shops from a few internet addresses.
+        RateLimiter::for('wallet-pictures', fn (Request $request): Limit => Limit::perMinute(600)->by($request->ip()));
     }
 }

@@ -25,7 +25,7 @@ class HomeController extends Controller
         return view('welcome', [
             'plans' => Plan::query()->offered()->get(),
             'features' => PlanFeatures::options(),
-            'walletsAvailable' => AppleWallet::isConfigured() || GoogleWallet::isConfigured(),
+            'walletsAvailable' => AppleWallet::isOffered() || GoogleWallet::isOffered(),
             'whatsappUrl' => SupportContact::whatsappUrl(__('app.support_hello')),
             'trialDays' => config('t3al.trial_days'),
             'startUrl' => $user === null ? $panel->getRegistrationUrl() : route($user->is_admin ? 'filament.admin.pages.dashboard' : 'filament.merchant.tenant'),

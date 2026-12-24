@@ -19,6 +19,8 @@ use App\Models\PushSubscription;
 use App\Support\CustomerExport;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire;
+use Spatie\LaravelMobilePass\Actions\Apple\RegisterDeviceAction;
+use Spatie\LaravelMobilePass\Models\Apple\AppleMobilePassDevice;
 use Spatie\LaravelMobilePass\Models\MobilePass;
 use Tests\TestCase;
 
@@ -72,12 +74,13 @@ class CustomerPageTest extends TestCase
         $card = $this->cardIn($this->shopWith());
         CardActivity::factory()->create(['loyalty_card_id' => $card->id]);
         PushSubscription::factory()->create(['loyalty_card_id' => $card->id]);
-        app(SyncAppleWalletPass::class)->handle($card);
+        $pass = app(SyncAppleWalletPass::class)->create($card);
+        app(RegisterDeviceAction::class)->execute('phone-1', 'push-token', 'pass.app.t3al.test', $pass->pass_serial);
         $order = Order::factory()->create(['merchant_id' => $card->merchant_id, 'loyalty_card_id' => $card->id]);
 
         app(DeleteCustomer::class)->handle($card->customer);
 
-        $this->assertSame(0, Customer::count() + LoyaltyCard::count() + CardActivity::count() + PushSubscription::count() + MobilePass::count());
+        $this->assertSame(0, Customer::count() + LoyaltyCard::count() + CardActivity::count() + PushSubscription::count() + MobilePass::count() + AppleMobilePassDevice::count());
         $this->assertNull($order->refresh()->loyalty_card_id);
     }
 

@@ -15,6 +15,7 @@
 ])
 
 @php
+    use App\Support\CardPicture;
     use App\Support\Contrast;
 
     $required = max(1, (int) $required);
@@ -27,13 +28,7 @@
     $ring = Contrast::readable($label, $background, 3.0);
     $onStamp = Contrast::readable($background, $foreground, 3.0);
 
-    // Rows of equal length, so no stamp is left alone on the last one.
-    $rows = match (true) {
-        $required <= 6 => 1,
-        $required <= 14 => 2,
-        default => 3,
-    };
-    $columns = (int) ceil($required / $rows);
+    $columns = CardPicture::columns($required);
     $dense = $columns > 6;
 @endphp
 

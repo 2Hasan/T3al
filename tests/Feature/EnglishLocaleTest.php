@@ -26,7 +26,7 @@ class EnglishLocaleTest extends TestCase
             ->assertOk()
             ->assertSee(trans_choice('app.card_stamps_left', 7, ['count' => 7], 'en'))
             ->assertSee('Add to Apple Wallet', false)
-            ->assertDontSee('أضف إلى Apple Wallet', false);
+            ->assertDontSee('إضافة إلى Apple Wallet', false);
     }
 
     public function test_the_card_page_is_left_to_right_in_english(): void
@@ -43,7 +43,7 @@ class EnglishLocaleTest extends TestCase
 
         $this->get(route('cards.show', $card))
             ->assertOk()
-            ->assertSee('أضف إلى Apple Wallet', false);
+            ->assertSee('إضافة إلى Apple Wallet', false);
     }
 
     public function test_a_plan_shows_its_english_name_only_when_it_has_one(): void

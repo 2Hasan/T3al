@@ -36,6 +36,14 @@ return [
             ],
         ],
         [
+            'title' => 'Phone wallet',
+            'lines' => [
+                'If you add your card to Google Wallet, we send Google your name, card number, stamps and rewards so that your phone can show them.',
+                'If you add it to Apple Wallet, the card is kept on your phone, and we store your phone\'s address at Apple so that each new stamp reaches it.',
+                'You can remove the card from your wallet at any time. When your details are deleted, the card that Google keeps is emptied too.',
+            ],
+        ],
+        [
             'title' => 'Cookies',
             'lines' => [
                 'We use necessary cookies only: to keep you signed in and to remember your language. There are no advertising or tracking cookies.',

@@ -8,14 +8,17 @@ use App\Filament\Admin\Pages\MailSettings;
 use App\Mail\TestMessage;
 use App\Models\AppSetting;
 use App\Models\User;
+use App\Providers\AppServiceProvider;
 use App\Support\MailSettings as SavedMail;
 use App\Support\SupportContact;
 use App\Support\SystemHealth;
 use Filament\Notifications\Notification;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
 use Livewire\Livewire;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Component\Mailer\Exception\TransportException;
 use Tests\TestCase;
 
@@ -181,5 +184,30 @@ class PlatformSettingsTest extends TestCase
 
         $this->shopWith();
         $this->assertSame('good', $this->stateOf('plans'));
+    }
+
+    /**
+     * @return array<string, array{string}>
+     */
+    public static function commandsThatCacheTheConfig(): array
+    {
+        return ['optimize' => ['optimize'], 'config:cache' => ['config:cache']];
+    }
+
+    #[DataProvider('commandsThatCacheTheConfig')]
+    public function test_saved_secrets_are_not_copied_into_the_config_cache(string $command): void
+    {
+        AppSetting::storeMail(['host' => 'smtp.example.com', 'port' => 587, 'username' => 'mailer', 'password' => 'secret', 'encryption' => 'tls', 'from_address' => '', 'from_name' => '']);
+        AppSetting::store(AppSetting::GOOGLE_WALLET, ['issuer_id' => '1', 'service_account_key' => 'secret', 'offered' => true]);
+        $argv = $_SERVER['argv'];
+
+        try {
+            $_SERVER['argv'] = ['artisan', $command];
+            (new AppServiceProvider($this->app))->boot();
+        } finally {
+            $_SERVER['argv'] = $argv;
+        }
+
+        $this->assertNotContains('secret', Arr::dot(config()->all()));
     }
 }

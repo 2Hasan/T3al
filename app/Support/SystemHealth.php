@@ -46,7 +46,7 @@ final class SystemHealth
             self::result('storage', self::storageIsWritable() ? 'good' : 'bad'),
             self::result('migrations', self::hasPendingMigrations() ? 'bad' : 'good'),
             self::result('push', WebPush::publicKey() !== null && request()->isSecure() ? 'good' : 'warn'),
-            self::result('apple_wallet', AppleWallet::isConfigured() ? 'good' : 'off'),
+            self::appleWallet(),
             self::result('google_wallet', GoogleWallet::isConfigured() ? 'good' : 'off'),
         ];
     }
@@ -79,6 +79,22 @@ final class SystemHealth
             $at->lt(now()->subMinutes(self::HEARTBEAT_LIMIT_MINUTES)) ? 'bad' : 'good',
             __('app.health_last_run', ['time' => TimeAgo::label($at)]),
         );
+    }
+
+    /**
+     * Apple's certificate ends after a year, and then no card can be added or updated.
+     *
+     * @return array{key: string, state: string, detail: ?string}
+     */
+    private static function appleWallet(): array
+    {
+        $date = ['date' => AppleWallet::expiresOn()];
+
+        return match (true) {
+            AppleWallet::hasExpired() => self::result('apple_certificate', 'bad', __('app.health_certificate_ended', $date)),
+            AppleWallet::needsRenewal() => self::result('apple_certificate', 'warn', __('app.health_certificate_ends', $date)),
+            default => self::result('apple_wallet', AppleWallet::isConfigured() ? 'good' : 'off'),
+        };
     }
 
     /**

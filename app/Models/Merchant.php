@@ -14,6 +14,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 
 #[Fillable(['name', 'slug', 'logo_path', 'display_token', 'timezone', 'trial_ends_at', 'plan_id', 'status', 'paid_until', 'first_steps_hidden_at'])]
@@ -32,6 +33,15 @@ class Merchant extends Model implements HasAvatar
     protected $attributes = [
         'status' => 'trial',
     ];
+
+    protected static function booted(): void
+    {
+        static::updated(function (Merchant $merchant): void {
+            if ($merchant->wasChanged(['name', 'logo_path'])) {
+                $merchant->loyaltyPrograms()->get()->each->refreshWalletCards();
+            }
+        });
+    }
 
     /**
      * @return array<string, string>
@@ -273,6 +283,16 @@ class Merchant extends Model implements HasAvatar
         return $this->logo_path === null
             ? null
             : route('shops.logo', ['merchant' => $this, 'v' => substr(md5($this->logo_path), 0, 8)]);
+    }
+
+    /**
+     * The contents of the logo file, for the pictures of wallet cards.
+     */
+    public function logoFile(): ?string
+    {
+        return $this->logo_path === null
+            ? null
+            : Storage::disk('local')->get(self::LOGO_FOLDER.'/'.basename($this->logo_path));
     }
 
     public function getFilamentAvatarUrl(): ?string

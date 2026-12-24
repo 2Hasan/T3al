@@ -1,11 +1,12 @@
 <?php
 
-use Spatie\LaravelMobilePass\Actions\Apple\NotifyAppleOfPassUpdateAction;
+use App\Actions\NotifyApplePhones;
+use App\Actions\NotifyGoogleWallet;
+use App\Support\StampCardPassBuilder;
 use Spatie\LaravelMobilePass\Actions\Apple\PersonalizeAction;
 use Spatie\LaravelMobilePass\Actions\Apple\RegisterDeviceAction;
 use Spatie\LaravelMobilePass\Actions\Apple\UnregisterDeviceAction;
 use Spatie\LaravelMobilePass\Actions\Google\HandleGoogleCallbackAction;
-use Spatie\LaravelMobilePass\Actions\Google\NotifyGoogleOfPassUpdateAction;
 use Spatie\LaravelMobilePass\Models\Apple\AppleMobilePassDevice;
 use Spatie\LaravelMobilePass\Models\Apple\AppleMobilePassPersonalization;
 use Spatie\LaravelMobilePass\Models\Apple\AppleMobilePassRegistration;
@@ -73,8 +74,8 @@ return [
     */
     'actions' => [
         'handle_google_callback' => HandleGoogleCallbackAction::class,
-        'notify_apple_of_pass_update' => NotifyAppleOfPassUpdateAction::class,
-        'notify_google_of_pass_update' => NotifyGoogleOfPassUpdateAction::class,
+        'notify_apple_of_pass_update' => NotifyApplePhones::class,
+        'notify_google_of_pass_update' => NotifyGoogleWallet::class,
         'personalize' => PersonalizeAction::class,
         'register_device' => RegisterDeviceAction::class,
         'unregister_device' => UnregisterDeviceAction::class,
@@ -99,7 +100,7 @@ return [
     */
     'builders' => [
         'apple' => [
-            // 'my_custom_apple_pass' => MyCustomApplePassBuilder::class,
+            'stamp_card' => StampCardPassBuilder::class,
         ],
         'google' => [
             // 'my_custom_google_pass' => MyCustomGooglePassBuilder::class,
@@ -108,10 +109,11 @@ return [
 
     /*
     * The queue connection and name used for pushing pass updates to the Apple and Google
-    * wallet APIs. When the connection is `null`, updates will run synchronously.
+    * wallet APIs. When the connection is `null`, updates will run synchronously. "deferred" sends
+    * them right after the page has answered, so the cashier never waits for Apple or Google.
     */
     'queue' => [
-        'connection' => env('MOBILE_PASS_QUEUE_CONNECTION'),
+        'connection' => env('MOBILE_PASS_QUEUE_CONNECTION', 'deferred'),
         'name' => env('MOBILE_PASS_QUEUE_NAME', 'default'),
     ],
 ];

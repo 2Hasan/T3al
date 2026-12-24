@@ -35,12 +35,22 @@ return [
         ],
     ],
 
-    'google_wallet' => [
+    /*
+     * The accounts themselves are saved in the admin panel, on the "phone wallet" page. The panel also
+     * decides whether customers are offered the button.
+     */
+    'apple_wallet' => [
+        'offered' => true,
+
         /*
-         * Google fetches the program logo itself, so it must be a public HTTPS URL.
-         * When empty, the bundled public/wallet/logo.png is used if APP_URL is HTTPS.
+         * Apple's own certificate that signs certificates for cards (WWDR G4, valid until December 2030).
+         * A copy travels inside every card, so that phones can follow the signature back to Apple.
          */
-        'logo_url' => env('GOOGLE_WALLET_LOGO_URL'),
+        'authority_path' => env('APPLE_WALLET_AUTHORITY_PATH', base_path('vendor/pkpass/pkpass/src/Certificate/AppleWWDRCA.pem')),
+    ],
+
+    'google_wallet' => [
+        'offered' => true,
     ],
 
 ];

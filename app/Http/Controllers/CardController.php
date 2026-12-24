@@ -12,11 +12,13 @@ use App\Support\GoogleWallet;
 use App\Support\StampOffers;
 use App\Support\WebPush;
 use chillerlan\QRCode\QRCode;
+use Closure;
 use Illuminate\Http\JsonResponse;
-use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Str;
 use Illuminate\View\View;
-use Spatie\LaravelMobilePass\Enums\Platform;
+use Symfony\Component\HttpFoundation\Response;
+use Throwable;
 
 /**
  * The customer's own page: the code to show at the till, the stamps, and orders that are
@@ -30,15 +32,13 @@ class CardController extends Controller
     public function show(LoyaltyCard $card): View
     {
         $data = $this->cardData($card);
-        $walletsAllowed = $data['shop']->hasFeature('loyalty_cards');
 
         return view('card', [
             ...$data,
             'live' => $this->liveParts($data),
             'qrCode' => (new QRCode)->render($card->code),
             'pushKey' => $data['takesOrders'] ? WebPush::publicKey() : null,
-            'appleWalletEnabled' => $walletsAllowed && AppleWallet::isConfigured(),
-            'googleWalletEnabled' => $walletsAllowed && GoogleWallet::isConfigured(),
+            'wallets' => $data['shop']->hasFeature('loyalty_cards') ? $this->wallets() : [],
         ]);
     }
 
@@ -80,20 +80,50 @@ class CardController extends Controller
         ], headers: ['Content-Type' => 'application/manifest+json']);
     }
 
-    public function addToAppleWallet(LoyaltyCard $card, SyncAppleWalletPass $syncAppleWalletPass): RedirectResponse
+    public function addToAppleWallet(LoyaltyCard $card, SyncAppleWalletPass $syncAppleWalletPass): Response
     {
-        abort_unless(AppleWallet::isConfigured() && $card->loyaltyProgram->merchant->hasFeature('loyalty_cards'), 404);
+        abort_unless(AppleWallet::isOffered() && $card->merchant->hasFeature('loyalty_cards'), 404);
 
-        $pass = $card->walletPass(Platform::Apple) ?? $syncAppleWalletPass->handle($card);
-
-        return redirect()->away($pass->addToWalletUrl());
+        return $this->walletCard($card, fn (): Response => $syncAppleWalletPass->create($card)->toResponse(request()));
     }
 
-    public function addToGoogleWallet(LoyaltyCard $card, SyncGoogleWalletPass $syncGoogleWalletPass): RedirectResponse
+    public function addToGoogleWallet(LoyaltyCard $card, SyncGoogleWalletPass $syncGoogleWalletPass): Response
     {
-        abort_unless(GoogleWallet::isConfigured() && $card->loyaltyProgram->merchant->hasFeature('loyalty_cards'), 404);
+        abort_unless(GoogleWallet::isOffered() && $card->merchant->hasFeature('loyalty_cards'), 404);
 
-        return redirect()->away($syncGoogleWalletPass->create($card)->addToWalletUrl());
+        return $this->walletCard($card, fn (): Response => $syncGoogleWalletPass->create($card)->toResponse(request()));
+    }
+
+    /**
+     * The wallets to offer on this device. A phone has one of them, and a computer may belong to
+     * somebody with either.
+     *
+     * @return list<string>
+     */
+    private function wallets(): array
+    {
+        $device = (string) request()->userAgent();
+
+        return array_keys(array_filter([
+            'apple' => AppleWallet::isOffered() && ! str_contains($device, 'Android'),
+            'google' => GoogleWallet::isOffered() && ! Str::contains($device, ['iPhone', 'iPad', 'iPod']),
+        ]));
+    }
+
+    /**
+     * A wallet that does not work brings the customer back to the card, which works without it.
+     *
+     * @param  Closure(): Response  $walletCard
+     */
+    private function walletCard(LoyaltyCard $card, Closure $walletCard): Response
+    {
+        try {
+            return $walletCard();
+        } catch (Throwable $exception) {
+            report($exception);
+
+            return to_route('cards.show', $card)->withFragment('wallet')->with('walletFailed', true);
+        }
     }
 
     /**
