@@ -84,7 +84,7 @@
                         <li class="flex items-center justify-between gap-4 border-t border-line px-5 py-4 sm:px-6">
                             <div class="min-w-0">
                                 <p class="font-medium text-ink">{{ $payment->paid_on->locale(app()->getLocale())->isoFormat('D MMMM YYYY') }}</p>
-                                <p class="truncate text-sm text-muted">
+                                <p class="one-line text-sm text-muted">
                                     {{ trans_choice('app.months_count', $payment->months, ['count' => $payment->months]) }}@if ($payment->reference) · <bdi>{{ $payment->reference }}</bdi>@endif
                                 </p>
                             </div>

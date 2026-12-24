@@ -23,7 +23,7 @@
                     <span class="-mt-6 flex size-14 items-center justify-center rounded-2xl bg-accent text-accent-ink shadow-lift ring-4 ring-surface" aria-hidden="true">
                         @svg('heroicon-o-qr-code', 'size-7')
                     </span>
-                    <span class="max-w-full truncate px-1 leading-5 max-[22rem]:px-0 max-[22rem]:text-[0.6875rem]">{{ $scan['label'] }}</span>
+                    <span class="one-line px-1 leading-5 max-[22rem]:px-0 max-[22rem]:text-[0.6875rem]">{{ $scan['label'] }}</span>
                 </a>
             </li>
         @endif
@@ -36,7 +36,7 @@
             <button type="button" x-data x-on:click="$store.sidebar.open($event.currentTarget)" aria-controls="fi-main-sidebar" x-bind:aria-expanded="$store.sidebar.isOpen"
                     class="flex min-h-16 w-full cursor-pointer flex-col items-center justify-end gap-0.5 pb-1.5 text-xs font-medium text-muted">
                 <span class="flex h-8 w-14 items-center justify-center" aria-hidden="true">@svg('heroicon-o-bars-3', 'size-6')</span>
-                <span class="max-w-full truncate px-1 leading-5 max-[22rem]:px-0 max-[22rem]:text-[0.6875rem]">{{ __('app.more') }}</span>
+                <span class="one-line px-1 leading-5 max-[22rem]:px-0 max-[22rem]:text-[0.6875rem]">{{ __('app.more') }}</span>
             </button>
         </li>
     </ul>

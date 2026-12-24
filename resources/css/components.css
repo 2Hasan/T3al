@@ -82,16 +82,24 @@
         box-shadow: 0 1px 2px rgb(var(--shade) / 0.04), 0 10px 28px -20px rgb(var(--shade) / 0.28);
     }
 
+    /* One line of text, cut at its end when it is too long. Letters such as ح and م hang lower than
+       the box of a line, so it has room for them below. The margin gives that room back. */
+    .name,
+    .one-line {
+        min-width: 0;
+        max-width: 100%;
+        overflow: hidden;
+        margin-bottom: -0.2em;
+        padding-bottom: 0.2em;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
     /* A name somebody typed, used on <bdi>: its own letters decide its direction, so a long
        Arabic name on an English page is still cut at its end and not at its beginning. */
     .name {
         display: block;
         width: fit-content;
-        min-width: 0;
-        max-width: 100%;
-        overflow: hidden;
-        text-overflow: ellipsis;
-        white-space: nowrap;
     }
 
     .field-label {

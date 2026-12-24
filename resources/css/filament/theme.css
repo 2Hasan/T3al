@@ -65,6 +65,16 @@
     outline-color: var(--color-mint-500);
 }
 
+/* Filament hides what does not fit in these boxes. They get room below for letters such as ح and م,
+   like .one-line in components.css. */
+.fi-sidebar-item-label,
+.fi-dropdown-list-item-label,
+.fi-badge-label,
+.fi-section-header-description {
+    margin-bottom: -0.2em;
+    padding-bottom: 0.2em;
+}
+
 /* --------------------------------------------------------------------------
  * Side menu: a floating card on wide screens, a sheet on phones and tablets
  * ----------------------------------------------------------------------- */
@@ -121,13 +131,15 @@
     font-weight: 600;
 }
 
-/* A long name takes two lines and is then cut. It never leaves the menu. */
+/* A long name takes two lines and is then cut. It never leaves the menu. The lines are high enough
+   for the lowest letters. */
 .fi-tenant-menu-trigger-text,
 .fi-sidebar .fi-user-menu-trigger .fi-user-menu-trigger-text {
     display: -webkit-box;
     min-width: 0;
     overflow: hidden;
     overflow-wrap: anywhere;
+    line-height: 1.75;
     -webkit-box-orient: vertical;
     -webkit-line-clamp: 2;
 }

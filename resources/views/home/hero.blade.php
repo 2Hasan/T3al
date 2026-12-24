@@ -59,10 +59,10 @@
             <span class="flex size-11 shrink-0 items-center justify-center rounded-2xl bg-accent text-accent-ink">@svg('heroicon-o-bell-alert', 'size-6')</span>
             <span class="min-w-0 flex-1">
                 <span class="flex items-baseline justify-between gap-2">
-                    <span class="truncate font-semibold">{{ __('app.push_ready_title', ['number' => 25]) }}</span>
+                    <span class="one-line font-semibold">{{ __('app.push_ready_title', ['number' => 25]) }}</span>
                     <span class="shrink-0 text-xs text-muted">{{ __('app.now') }}</span>
                 </span>
-                <span class="block truncate text-sm text-muted">{{ __('app.push_ready_body', ['shop' => __('app.demo_shop')]) }}</span>
+                <span class="one-line block text-sm text-muted">{{ __('app.push_ready_body', ['shop' => __('app.demo_shop')]) }}</span>
             </span>
         </div>
     </div>

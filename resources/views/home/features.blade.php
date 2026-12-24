@@ -28,7 +28,7 @@
                             </div>
                         </div>
                         <div class="rounded-card border border-line bg-surface p-3 sm:p-4">
-                            <p class="truncate text-sm font-semibold">{{ __('app.lane_preparing') }}</p>
+                            <p class="one-line text-sm font-semibold">{{ __('app.lane_preparing') }}</p>
                             <div class="mt-3 grid gap-2 text-xl font-bold tabular-nums">
                                 <span class="rounded-xl bg-warn py-2 text-center text-warn-ink">26</span>
                                 <span class="rounded-xl bg-warn py-2 text-center text-warn-ink">27</span>
