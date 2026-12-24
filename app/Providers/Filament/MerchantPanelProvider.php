@@ -56,7 +56,7 @@ class MerchantPanelProvider extends BrandedPanelProvider
             ->discoverResources(in: app_path('Filament/Resources'), for: 'App\Filament\Resources')
             ->discoverPages(in: app_path('Filament/Pages'), for: 'App\Filament\Pages')
             ->renderHook(
-                PanelsRenderHook::SIMPLE_LAYOUT_END,
+                PanelsRenderHook::SIMPLE_LAYOUT_START,
                 fn (): View => view('filament.auth-aside'),
                 scopes: [Login::class, Register::class, RequestPasswordReset::class, ResetPassword::class, RegisterMerchant::class],
             );

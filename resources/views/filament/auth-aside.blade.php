@@ -1,3 +1,4 @@
+{{-- Written before the form, so that the form is in its place from the first moment the page is shown. --}}
 <aside class="auth-aside hidden p-3 lg:block">
     <div class="flex h-full flex-col items-center justify-center gap-10 rounded-panel bg-mint-100 p-10 text-mint-900 xl:p-16 dark:bg-mint-950 dark:text-mint-100">
         <div class="w-full max-w-md">
