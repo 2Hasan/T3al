@@ -191,6 +191,7 @@ return [
     'your_visits_empty' => 'تظهر هنا أختامك ومكافآتك بعد أول زيارة.',
     'new_stamp_arrived' => 'وصلك ختم جديد.',
     'wallet_keep' => 'احفظها في محفظة جوالك، وتتحدث أختامها تلقائياً.',
+    'wallet_keep_orders' => 'احفظها في محفظة جوالك: تتحدث أختامها تلقائياً، ويصلك تنبيه عندما يجهز طلبك.',
     'add_to_apple' => 'إضافة إلى Apple Wallet',
     'add_to_google' => 'الإضافة إلى محفظة Google',
     'wallet_add_failed' => 'لم تُضف البطاقة إلى محفظة جوالك. حاول بعد قليل، وتعمل بطاقتك من هذه الصفحة دائماً.',
@@ -213,6 +214,8 @@ return [
     'push_unsupported' => 'هذا المتصفح لا يدعم التنبيهات.',
     'wallet_stamps_change' => 'أختامك الآن: :value',
     'wallet_rewards_change' => 'مكافآتك الجاهزة: :value',
+    'wallet_order' => 'طلب جاهز',
+    'wallet_order_change' => 'طلبك رقم :value جاهز للاستلام',
 
     /* شاشة الكاونتر */
     'screen_title' => 'شاشة طلبات :shop',
@@ -384,7 +387,7 @@ return [
     'phone_gets_notice' => 'يصله تنبيه على الجوال',
     'order_ready_number' => 'الطلب رقم :number جاهز',
     'order_phone_notified' => 'أُرسل التنبيه إلى جوال العميل.',
-    'order_phone_not_following' => 'لم يفعّل العميل التنبيهات. تستطيع إبلاغه على واتساب.',
+    'order_phone_not_following' => 'لم يصل التنبيه إلى جوال العميل. تستطيع إبلاغه على واتساب.',
     'order_ready_whatsapp' => 'أهلاً :name، طلبك رقم :number جاهز في :shop.',
     'order_cancel' => 'إلغاء',
     'order_cancel_heading' => 'إلغاء الطلب رقم :number؟',

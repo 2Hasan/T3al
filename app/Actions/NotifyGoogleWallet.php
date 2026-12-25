@@ -5,8 +5,8 @@ namespace App\Actions;
 use App\Models\LoyaltyCard;
 use App\Support\GoogleWallet;
 use App\Support\PromptGoogleWalletClient;
+use Illuminate\Support\Facades\RateLimiter;
 use Spatie\LaravelMobilePass\Actions\Google\NotifyGoogleOfPassUpdateAction;
-use Spatie\LaravelMobilePass\Exceptions\GoogleWalletRequestFailed;
 use Spatie\LaravelMobilePass\Models\MobilePass;
 
 /**
@@ -16,6 +16,10 @@ use Spatie\LaravelMobilePass\Models\MobilePass;
  */
 class NotifyGoogleWallet extends NotifyGoogleOfPassUpdateAction
 {
+    private const STAMP_NOTICES_A_DAY = 2;
+
+    private const DAY_IN_SECONDS = 86400;
+
     public function __construct(private PromptGoogleWalletClient $google, private SyncGoogleWalletPass $syncGoogleWalletPass)
     {
         parent::__construct($google);
@@ -39,20 +43,20 @@ class NotifyGoogleWallet extends NotifyGoogleOfPassUpdateAction
             $this->google->patchObject('loyaltyObject', $mobilePass->content['googleObjectId'], $mobilePass->content['googleObjectPayload']);
 
             if ($mobilePass->expired_at === null && isset($mobilePass->content['googleNotice'])) {
-                $this->notify($mobilePass);
+                $this->notify($mobilePass, $card);
             }
         });
     }
 
-    private function notify(MobilePass $mobilePass): void
+    /**
+     * Where the shop also announces orders, stamps leave one notice of the day for them.
+     */
+    private function notify(MobilePass $mobilePass, LoyaltyCard $card): void
     {
-        try {
-            $this->google->addMessage('loyaltyObject', $mobilePass->content['googleObjectId'], $mobilePass->content['googleNotice']);
-        } catch (GoogleWalletRequestFailed $exception) {
-            // The customer has had today's notices, and the card is already up to date.
-            if (! str_contains($exception->body, 'QuotaExceeded')) {
-                throw $exception;
-            }
-        }
+        $send = fn (): bool => $this->google->notify($mobilePass->content['googleObjectId'], $mobilePass->content['googleNotice']);
+
+        $card->merchant->hasFeature('order_queue')
+            ? RateLimiter::attempt("google-stamp-notice:{$card->id}", self::STAMP_NOTICES_A_DAY, $send, self::DAY_IN_SECONDS)
+            : $send();
     }
 }

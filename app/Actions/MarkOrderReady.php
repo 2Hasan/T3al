@@ -11,17 +11,21 @@ use App\Support\WebPush;
 use function Illuminate\Support\defer;
 
 /**
- * Marks an order as ready and tells the customer's phone. The notice goes out after the
- * page has answered, so a slow push service never keeps the cashier waiting.
+ * Marks an order as ready and tells the customer: through the card in the phone's wallet, and
+ * through the browser of every phone that asked for it. Browser notices go out after the page has
+ * answered, so a slow push service never keeps the cashier waiting.
  */
 class MarkOrderReady
 {
+    public function __construct(private NotifyWalletOfOrder $notifyWalletOfOrder) {}
+
     /**
-     * @return int how many phones are being told
+     * @return bool whether a phone is being told
      */
-    public function handle(Order $order): int
+    public function handle(Order $order): bool
     {
         $order->markReady();
+        $isToldByWallet = $this->notifyWalletOfOrder->handle($order);
 
         $phones = $order->loyaltyCard?->pushSubscriptions()->get() ?? collect();
 
@@ -31,7 +35,7 @@ class MarkOrderReady
             ));
         }
 
-        return $phones->count();
+        return $isToldByWallet || $phones->isNotEmpty();
     }
 
     /**

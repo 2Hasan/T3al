@@ -88,7 +88,7 @@ class ManageOrders extends Page
     public function lanes(): array
     {
         $newest = fn (OrderStatus $status, string $column, int $limit = self::MAX_PER_LANE): Collection => $this->lane($status)
-            ->with(['loyaltyCard' => fn ($card) => $card->with('customer')->withCount('pushSubscriptions')])
+            ->with(['loyaltyCard' => fn ($card) => $card->with('customer')->withCount(['pushSubscriptions', 'notifiedPasses'])])
             ->latest($column)
             ->limit($limit)
             ->get();
@@ -191,9 +191,9 @@ class ManageOrders extends Page
             return;
         }
 
-        $phones = $markOrderReady->handle($order);
+        $isTold = $markOrderReady->handle($order);
         $this->refreshLanes();
-        $this->announceReady($order, $phones);
+        $this->announceReady($order, $isTold);
     }
 
     public function markCollected(int $orderId): void
@@ -265,7 +265,7 @@ class ManageOrders extends Page
      * Tells the cashier whether the customer's phone is being notified. If it is not, a
      * WhatsApp message is one tap away.
      */
-    protected function announceReady(Order $order, int $phones): void
+    protected function announceReady(Order $order, bool $isTold): void
     {
         $notification = Notification::make()
             ->title(__('app.order_ready_number', ['number' => $order->number]))
@@ -274,10 +274,10 @@ class ManageOrders extends Page
         $customer = $order->loyaltyCard?->customer;
 
         if ($customer !== null) {
-            $notification->body($phones > 0 ? __('app.order_phone_notified') : __('app.order_phone_not_following'));
+            $notification->body($isTold ? __('app.order_phone_notified') : __('app.order_phone_not_following'));
         }
 
-        if ($customer !== null && $phones === 0) {
+        if ($customer !== null && ! $isTold) {
             $notification->persistent()->actions([
                 Action::make('whatsapp')
                     ->label(__('app.send_whatsapp'))

@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Actions\AddStamp;
+use App\Actions\MarkOrderReady;
 use App\Actions\RedeemReward;
 use App\Actions\RenewCardLink;
 use App\Actions\ReverseCardActivity;
@@ -10,6 +11,7 @@ use App\Actions\SyncAppleWalletPass;
 use App\Models\LoyaltyCard;
 use App\Models\LoyaltyProgram;
 use App\Models\Merchant;
+use App\Models\Order;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
@@ -190,6 +192,38 @@ class AppleWalletTest extends TestCase
         app(AddStamp::class)->handle($card, User::factory()->create());
 
         $this->assertSame(0, MobilePass::query()->count());
+    }
+
+    public function test_a_ready_order_shows_a_notice_from_the_card_on_the_phone(): void
+    {
+        $card = $this->cardWith();
+        $this->assertSame('—', $this->fieldsOf($this->addToPhone($card))['order']);
+        $this->follow($card->walletPass(Platform::Apple), 'iphone');
+        Http::fake(['api.push.apple.com/*' => Http::response()]);
+        $order = Order::factory()->create(['merchant_id' => $card->merchant_id, 'loyalty_card_id' => $card->id, 'number' => 55]);
+
+        $isTold = app(MarkOrderReady::class)->handle($order);
+
+        $this->assertTrue($isTold);
+        Http::assertSentCount(1);
+        $field = collect($this->contentOf($this->addToPhone($card))['storeCard']['backFields'])->firstWhere('key', 'order');
+        $this->assertSame('55', $field['value']);
+        $this->assertSame('طلبك رقم %@ جاهز للاستلام', $field['changeMessage']);
+
+        $order->markCollected();
+
+        $field = collect($this->contentOf($this->addToPhone($card))['storeCard']['backFields'])->firstWhere('key', 'order');
+        $this->assertSame('—', $field['value']);
+        $this->assertArrayNotHasKey('changeMessage', $field, 'A collected order must not ring again.');
+    }
+
+    public function test_a_card_that_is_on_no_iphone_does_not_count_as_told(): void
+    {
+        $card = $this->cardWith();
+        $this->addToPhone($card);
+        $order = Order::factory()->create(['merchant_id' => $card->merchant_id, 'loyalty_card_id' => $card->id]);
+
+        $this->assertFalse(app(MarkOrderReady::class)->handle($order));
     }
 
     public function test_a_stamp_reaches_the_card_on_the_phone(): void

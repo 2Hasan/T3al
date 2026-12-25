@@ -2,12 +2,15 @@
 
 namespace App\Models;
 
+use App\Actions\NotifyWalletOfOrder;
 use App\Enums\OrderStatus;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+
+use function Illuminate\Support\defer;
 
 /**
  * An order placed at the counter and linked to a customer's loyalty card. The
@@ -23,6 +26,19 @@ class Order extends Model
      * closed. It leaves every screen, and the orders board offers to close it.
      */
     public const CURRENT_HOURS = 12;
+
+    /**
+     * An order that is not waiting any more leaves the customer's wallet card, after the page has
+     * answered.
+     */
+    protected static function booted(): void
+    {
+        static::updated(function (Order $order): void {
+            if ($order->wasChanged('status') && $order->getOriginal('status') === OrderStatus::Ready) {
+                defer(fn () => app(NotifyWalletOfOrder::class)->withdraw($order));
+            }
+        });
+    }
 
     /**
      * @return array<string, string>

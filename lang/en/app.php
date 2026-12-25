@@ -191,6 +191,7 @@ return [
     'your_visits_empty' => 'Your stamps and rewards appear here after your first visit.',
     'new_stamp_arrived' => 'You got a new stamp.',
     'wallet_keep' => 'Keep it in your phone wallet. Its stamps update by themselves.',
+    'wallet_keep_orders' => 'Keep it in your phone wallet. Its stamps update by themselves, and it tells you when your order is ready.',
     'add_to_apple' => 'Add to Apple Wallet',
     'add_to_google' => 'Add to Google Wallet',
     'wallet_add_failed' => 'The card was not added to your wallet. Try again in a while. It always works from this page.',
@@ -213,6 +214,8 @@ return [
     'push_unsupported' => 'This browser cannot show notifications.',
     'wallet_stamps_change' => 'Your stamps now: :value',
     'wallet_rewards_change' => 'Your rewards ready: :value',
+    'wallet_order' => 'Order ready',
+    'wallet_order_change' => 'Your order :value is ready to collect',
 
     /* The counter screen */
     'screen_title' => ':shop order screen',
@@ -384,7 +387,7 @@ return [
     'phone_gets_notice' => 'Gets a notice on their phone',
     'order_ready_number' => 'Order :number is ready',
     'order_phone_notified' => 'A notification was sent to the customer\'s phone.',
-    'order_phone_not_following' => 'This customer has not turned on notifications. You can tell them on WhatsApp.',
+    'order_phone_not_following' => 'The customer\'s phone did not get a notification. You can tell them on WhatsApp.',
     'order_ready_whatsapp' => 'Hi :name, your order :number is ready at :shop.',
     'order_cancel' => 'Cancel',
     'order_cancel_heading' => 'Cancel order :number?',

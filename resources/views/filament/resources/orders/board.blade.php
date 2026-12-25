@@ -117,7 +117,7 @@
 
                                 <p class="mt-2 flex items-center gap-2 text-sm text-ink">
                                     <bdi class="name">{{ $customer?->name ?? __('app.no_card_customer') }}</bdi>
-                                    @if ($order->loyaltyCard?->push_subscriptions_count > 0)
+                                    @if ($order->loyaltyCard?->push_subscriptions_count > 0 || $order->loyaltyCard?->notified_passes_count > 0)
                                         <span class="shrink-0 text-link" title="{{ __('app.phone_gets_notice') }}">
                                             @svg('heroicon-m-bell', 'size-4', ['aria-hidden' => 'true'])
                                             <span class="sr-only">{{ __('app.phone_gets_notice') }}</span>

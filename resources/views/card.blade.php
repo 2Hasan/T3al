@@ -19,7 +19,7 @@
 
         @if ($wallets !== [])
             <div id="wallet" class="mt-5 border-t border-line pt-5">
-                <p class="text-sm text-muted">{{ __('app.wallet_keep') }}</p>
+                <p class="text-sm text-muted">{{ $takesOrders ? __('app.wallet_keep_orders') : __('app.wallet_keep') }}</p>
                 <div class="mt-4 flex flex-wrap justify-center gap-4">
                     @foreach ($wallets as $wallet)
                         <x-wallet-button :$wallet :href="route('cards.'.$wallet, $card)" />

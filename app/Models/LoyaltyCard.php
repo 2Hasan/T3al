@@ -2,12 +2,15 @@
 
 namespace App\Models;
 
+use App\Enums\OrderStatus;
 use Database\Factories\LoyaltyCardFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\MorphMany;
 use Illuminate\Support\Str;
 use Spatie\LaravelMobilePass\Enums\Platform;
 use Spatie\LaravelMobilePass\Models\Concerns\HasMobilePasses;
@@ -121,6 +124,27 @@ class LoyaltyCard extends Model
     public function orders(): HasMany
     {
         return $this->hasMany(Order::class);
+    }
+
+    /**
+     * The order that waits at the counter, the newest one if there are more.
+     */
+    public function readyOrder(): ?Order
+    {
+        return $this->orders()->current()->where('status', OrderStatus::Ready)->latest('ready_at')->latest('id')->first();
+    }
+
+    /**
+     * Wallet cards that show a notice. Google's are kept online, and an iPhone tells us that it
+     * holds one.
+     *
+     * @return MorphMany<MobilePass, $this>
+     */
+    public function notifiedPasses(): MorphMany
+    {
+        return $this->mobilePasses()
+            ->whereNull('expired_at')
+            ->where(fn (Builder $passes) => $passes->where('platform', Platform::Google)->orWhereHas('registrations'));
     }
 
     /**

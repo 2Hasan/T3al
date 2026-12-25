@@ -21,7 +21,7 @@ class StampCardPassBuilder extends StoreCardPassBuilder
     /** Every text of ours on the card, by its key in the language files. */
     private const WORDS = [
         'stamps', 'reward', 'rewards_available', 'name', 'terms', 'card_page',
-        'wallet_stamps_change', 'wallet_rewards_change',
+        'wallet_stamps_change', 'wallet_rewards_change', 'wallet_order', 'wallet_order_change',
     ];
 
     /** Apple's sizes in points. Phones ask for two or three times as many. */
@@ -54,6 +54,12 @@ class StampCardPassBuilder extends StoreCardPassBuilder
             ->addSecondaryField('reward', $program->reward_label, self::word('reward'))
             ->addSecondaryField('rewards', (string) $card->rewards_available, self::word('rewards_available'), self::word('wallet_rewards_change'))
             ->addBackField('name', $card->customer->name, self::word('name'));
+
+        // The field is always there, because Wallet only announces a value that changes.
+        if ($card->exists && $program->merchant->hasFeature('order_queue')) {
+            $order = $card->readyOrder();
+            $builder->addBackField('order', (string) ($order?->number ?? '—'), self::word('wallet_order'), $order ? self::word('wallet_order_change') : null);
+        }
 
         if (filled($program->terms)) {
             $builder->addBackField('terms', $program->terms, self::word('terms'));

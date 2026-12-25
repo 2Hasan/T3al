@@ -4,6 +4,7 @@ namespace App\Actions;
 
 use App\Models\LoyaltyCard;
 use App\Models\LoyaltyProgram;
+use App\Models\Order;
 use App\Support\Brand;
 use App\Support\CardPicture;
 use App\Support\GoogleWallet;
@@ -104,7 +105,21 @@ class SyncGoogleWalletPass
             default => null,
         };
 
-        return $words === null ? null : ['id' => 'balance', 'messageType' => 'TEXT_AND_NOTIFY', ...$words];
+        return $words === null ? null : ['id' => 'balance', ...$words];
+    }
+
+    /**
+     * What the phone says when an order is ready.
+     *
+     * @return array<string, mixed>
+     */
+    public function orderNotice(Order $order): array
+    {
+        return [
+            'id' => 'order-'.$order->id,
+            ...$this->both('header', 'push_ready_title', ['number' => $order->number]),
+            ...$this->both('body', 'push_ready_body', ['shop' => $order->merchant->name]),
+        ];
     }
 
     /**
