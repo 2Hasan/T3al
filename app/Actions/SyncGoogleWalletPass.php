@@ -73,7 +73,38 @@ class SyncGoogleWalletPass
     {
         $pass = $card->walletPass(Platform::Google);
 
-        $pass?->update(['content' => [...$pass->content, 'googleObjectPayload' => $this->object($card)]]);
+        $pass?->update(['content' => [
+            ...$pass->content,
+            'googleObjectPayload' => $this->object($card),
+            'googleNotice' => $this->notice($card, $pass->content['googleObjectPayload']),
+        ]]);
+    }
+
+    /**
+     * What the phone says when the card got a stamp or a reward. Other changes are silent, because
+     * Google allows only three notices a day for each card.
+     *
+     * @param  array<string, mixed>  $previous
+     * @return array<string, mixed>|null
+     */
+    private function notice(LoyaltyCard $card, array $previous): ?array
+    {
+        $rewards = $card->rewards_available <=> (int) $previous['secondaryLoyaltyPoints']['balance']['string'];
+        $hasNewStamps = $card->stamps > (int) $previous['loyaltyPoints']['balance']['string'];
+
+        $words = match (true) {
+            $rewards > 0 => [
+                ...$this->both('header', 'card_reward_ready'),
+                ...$this->both('body', 'you_have_rewards_text', ['reward' => $card->loyaltyProgram->reward_label]),
+            ],
+            $rewards === 0 && $hasNewStamps => [
+                ...$this->both('header', 'wallet_stamps_change', ['value' => $card->progress()]),
+                ...$this->both('body', 'card_stamps_left', ['count' => $card->stampsRemaining()]),
+            ],
+            default => null,
+        };
+
+        return $words === null ? null : ['id' => 'balance', 'messageType' => 'TEXT_AND_NOTIFY', ...$words];
     }
 
     /**
@@ -143,6 +174,8 @@ class SyncGoogleWalletPass
             'state' => 'ACTIVE',
             'accountId' => $card->code,
             'accountName' => $card->customer->name,
+            // The last notice also stands on the card, and leaves it with the next change.
+            'messages' => [],
             'barcode' => ['type' => 'QR_CODE', 'value' => $card->code, 'alternateText' => $card->code],
             'loyaltyPoints' => [
                 ...$this->both('label', 'stamps'),
@@ -182,21 +215,30 @@ class SyncGoogleWalletPass
     /**
      * One of our texts under the two names Google has for it: plain, and with its translation.
      *
+     * @param  array<string, int|string>  $values
      * @return array<string, mixed>
      */
-    private function both(string $name, string $text): array
+    private function both(string $name, string $text, array $values = []): array
     {
-        return [$name => __('app.'.$text, locale: 'ar'), 'localized'.ucfirst($name) => $this->words($text)->toArray()];
+        return [$name => $this->word($text, $values, 'ar'), 'localized'.ucfirst($name) => $this->words($text, $values)->toArray()];
     }
 
     /**
      * One of our texts in Arabic and English, so each phone shows its own language.
      *
-     * @param  array<string, int>  $values
+     * @param  array<string, int|string>  $values
      */
     private function words(string $text, array $values = []): LocalizedString
     {
-        return LocalizedString::of(__('app.'.$text, $values, 'ar'), 'ar')
-            ->addTranslation('en', __('app.'.$text, $values, 'en'));
+        return LocalizedString::of($this->word($text, $values, 'ar'), 'ar')
+            ->addTranslation('en', $this->word($text, $values, 'en'));
+    }
+
+    /**
+     * @param  array<string, int|string>  $values
+     */
+    private function word(string $text, array $values, string $language): string
+    {
+        return trans_choice('app.'.$text, $values['count'] ?? 1, $values, $language);
     }
 }

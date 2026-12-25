@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Actions\AddStamp;
 use App\Actions\DeleteCustomer;
 use App\Actions\IssueLoyaltyCard;
+use App\Actions\RedeemReward;
 use App\Actions\RenewCardLink;
 use App\Models\LoyaltyCard;
 use App\Models\LoyaltyProgram;
@@ -116,18 +117,81 @@ class GoogleWalletTest extends TestCase
         Http::assertSentCount(2);
     }
 
-    public function test_stamping_pushes_the_new_balance_to_the_customers_google_pass(): void
+    public function test_stamping_updates_the_google_card_and_then_notifies_the_customer(): void
     {
-        $card = app(IssueLoyaltyCard::class)->handle(LoyaltyProgram::factory()->create(), 'Ali', '36000001');
+        $card = app(IssueLoyaltyCard::class)->handle(LoyaltyProgram::factory()->create(['stamps_required' => 10]), 'Ali', '36000001');
         $this->get(route('cards.google', $card));
 
         app(AddStamp::class)->handle($card, User::factory()->create());
 
-        Http::assertSent(fn (Request $request) => $request->method() === 'PATCH'
-            && str_contains($request->url(), '/loyaltyObject/')
-            && $request['loyaltyPoints']['balance']['string'] === '1/10'
-            && $request['secondaryLoyaltyPoints']['balance']['string'] === '0'
-            && $request['notifyPreference'] === 'NOTIFY_ON_UPDATE');
+        [$update, $notice] = $this->sentAfterAdding();
+        $this->assertSame('PATCH', $update->method());
+        $this->assertSame('1/10', $update['loyaltyPoints']['balance']['string']);
+        $this->assertSame('0', $update['secondaryLoyaltyPoints']['balance']['string']);
+        $this->assertStringEndsWith("-card-{$card->code}/addMessage", $notice->url());
+        $this->assertSame('TEXT_AND_NOTIFY', $notice['message']['messageType']);
+        $this->assertSame('أختامك الآن: 1/10', $notice['message']['header']);
+        $this->assertSame('بقيت 9 أختام على المكافأة', $notice['message']['body']);
+        $this->assertSame([['language' => 'en', 'value' => 'Your stamps now: 1/10']], $notice['message']['localizedHeader']['translatedValues']);
+    }
+
+    public function test_a_full_card_tells_the_customer_about_the_reward(): void
+    {
+        $program = LoyaltyProgram::factory()->create(['stamps_required' => 10, 'reward_label' => 'قهوة مجانية']);
+        $card = LoyaltyCard::factory()->for($program, 'loyaltyProgram')->withStamps(9)->create(['merchant_id' => $program->merchant_id]);
+        $this->get(route('cards.google', $card));
+
+        app(AddStamp::class)->handle($card, User::factory()->create());
+
+        $notice = $this->sentAfterAdding()[1];
+        $this->assertSame('مكافأة جاهزة للاستلام', $notice['message']['header']);
+        $this->assertSame('اطلبها من الكاشير: قهوة مجانية', $notice['message']['body']);
+    }
+
+    /**
+     * Google allows three notices a day for each card and refuses the rest.
+     */
+    public function test_the_stamp_still_reaches_the_card_when_google_refuses_another_notice(): void
+    {
+        $card = LoyaltyCard::factory()->create();
+        $this->get(route('cards.google', $card));
+        Exceptions::fake();
+        Http::swap(new HttpClient);
+        Http::fake([
+            '*/addMessage' => Http::response(['error' => ['message' => 'QuotaExceededException']], 429),
+            'walletobjects.googleapis.com/*' => Http::response(['id' => 'ok']),
+        ]);
+
+        app(AddStamp::class)->handle($card, User::factory()->create());
+
+        Http::assertSent(fn (Request $request) => $request->method() === 'PATCH' && ! isset($request['notifyPreference']));
+        Exceptions::assertNothingReported();
+    }
+
+    public function test_only_good_news_uses_one_of_the_customers_notices(): void
+    {
+        $owner = User::factory()->create();
+        $card = LoyaltyCard::factory()->create(['rewards_available' => 1]);
+        $this->get(route('cards.google', $card));
+        app(AddStamp::class)->handle($card, $owner);
+
+        app(RedeemReward::class)->handle($card, $owner);
+        $card->customer->update(['name' => 'Sara']);
+        $card->loyaltyProgram->update(['reward_label' => 'كرك مجاني']);
+        app(AddStamp::class)->handle($card, $owner);
+        app(RenewCardLink::class)->handle($card->refresh());
+
+        $this->assertCount(2, Http::recorded(fn (Request $request) => str_ends_with($request->url(), '/addMessage')));
+    }
+
+    /**
+     * What Google was sent after the card itself was added.
+     *
+     * @return list<Request>
+     */
+    private function sentAfterAdding(): array
+    {
+        return Http::recorded()->map(fn (array $pair): Request => $pair[0])->slice(2)->values()->all();
     }
 
     public function test_the_words_on_the_card_come_in_both_languages(): void
