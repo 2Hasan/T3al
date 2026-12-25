@@ -8,6 +8,7 @@ use App\Actions\RedeemReward;
 use App\Actions\RenewCardLink;
 use App\Actions\ReverseCardActivity;
 use App\Actions\SyncAppleWalletPass;
+use App\Enums\OrderNotice;
 use App\Models\LoyaltyCard;
 use App\Models\LoyaltyProgram;
 use App\Models\Merchant;
@@ -202,9 +203,9 @@ class AppleWalletTest extends TestCase
         Http::fake(['api.push.apple.com/*' => Http::response()]);
         $order = Order::factory()->create(['merchant_id' => $card->merchant_id, 'loyalty_card_id' => $card->id, 'number' => 55]);
 
-        $isTold = app(MarkOrderReady::class)->handle($order);
+        $notice = app(MarkOrderReady::class)->handle($order);
 
-        $this->assertTrue($isTold);
+        $this->assertSame(OrderNotice::Phone, $notice);
         Http::assertSentCount(1);
         $field = collect($this->contentOf($this->addToPhone($card))['storeCard']['backFields'])->firstWhere('key', 'order');
         $this->assertSame('55', $field['value']);
@@ -223,7 +224,7 @@ class AppleWalletTest extends TestCase
         $this->addToPhone($card);
         $order = Order::factory()->create(['merchant_id' => $card->merchant_id, 'loyalty_card_id' => $card->id]);
 
-        $this->assertFalse(app(MarkOrderReady::class)->handle($order));
+        $this->assertSame(OrderNotice::None, app(MarkOrderReady::class)->handle($order));
     }
 
     public function test_a_stamp_reaches_the_card_on_the_phone(): void

@@ -2,6 +2,7 @@
 
 namespace App\Actions;
 
+use App\Enums\OrderNotice;
 use App\Models\LoyaltyCard;
 use App\Models\Order;
 use App\Support\AppleWallet;
@@ -22,22 +23,24 @@ class NotifyWalletOfOrder
     ) {}
 
     /**
-     * Google answers at once, so the cashier knows whether to send a WhatsApp message instead.
-     *
-     * @return bool whether a phone gets the notice
+     * Google answers at once whether it took the notice, but not when the phone will show it.
      */
-    public function handle(Order $order): bool
+    public function handle(Order $order): OrderNotice
     {
         $card = $order->loyaltyCard;
 
         if ($card === null) {
-            return false;
+            return OrderNotice::None;
         }
 
         $isOnIphone = rescue(fn (): bool => $this->refreshApple($card), false);
         $isOnAndroid = rescue(fn (): bool => $this->notifyGoogle($order, $card), false);
 
-        return $isOnIphone || $isOnAndroid;
+        return match (true) {
+            $isOnIphone => OrderNotice::Phone,
+            $isOnAndroid => OrderNotice::Wallet,
+            default => OrderNotice::None,
+        };
     }
 
     /**

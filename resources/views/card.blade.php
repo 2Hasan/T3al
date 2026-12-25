@@ -22,9 +22,11 @@
                 <p class="text-sm text-muted">{{ $takesOrders ? __('app.wallet_keep_orders') : __('app.wallet_keep') }}</p>
                 <div class="mt-4 flex flex-wrap justify-center gap-4">
                     @foreach ($wallets as $wallet)
-                        <x-wallet-button :$wallet :href="route('cards.'.$wallet, $card)" />
+                        <x-wallet-button :$wallet :href="route('cards.'.$wallet, $card)" :data-wallet="$wallet" class="transition-opacity aria-busy:opacity-60" />
                     @endforeach
                 </div>
+                {{-- Shown by the script when the browser is going to ask. --}}
+                <p data-wallet-allow hidden class="mt-3 text-sm text-muted">{{ __('app.wallet_allow') }}</p>
                 @if (session('walletFailed'))
                     <p role="alert" class="field-error mt-3">{{ __('app.wallet_add_failed') }}</p>
                 @endif
@@ -190,8 +192,8 @@
                 };
 
                 const memory = {
-                    get: () => { try { return localStorage.getItem(remembered) === 'on'; } catch { return false; } },
-                    set: (on) => { try { on ? localStorage.setItem(remembered, 'on') : localStorage.removeItem(remembered); } catch {} },
+                    get: () => { try { return localStorage.getItem(remembered); } catch { return null; } },
+                    set: (choice) => { try { localStorage.setItem(remembered, choice); } catch {} },
                 };
 
                 const send = (method, body) => fetch(address, {
@@ -233,7 +235,7 @@
                     }
 
                     await subscribe();
-                    memory.set(true);
+                    memory.set('on');
                     show('on');
                 };
 
@@ -244,7 +246,7 @@
                     // Other shops' cards on this phone may still use it, so only this card is taken off.
                     if (subscription) await send('DELETE', { endpoint: subscription.endpoint });
 
-                    memory.set(false);
+                    memory.set('off');
                     show('off');
                 };
 
@@ -260,10 +262,34 @@
                     }
                 }));
 
+                @if (in_array('google', $wallets, true))
+                    // Google decides when its wallet shows a notice, and a browser shows it at once, so
+                    // adding the card also asks for the browser's. The wallet opens whatever the answer
+                    // is, and a second tap does not wait for one.
+                    const walletLink = document.querySelector('[data-wallet="google"]');
+                    const walletHint = document.querySelector('[data-wallet-allow]');
+
+                    if (/Android/.test(navigator.userAgent) && isSupported && Notification.permission !== 'denied' && memory.get() === null) {
+                        walletHint.hidden = Notification.permission === 'granted';
+
+                        walletLink.addEventListener('click', async (event) => {
+                            event.preventDefault();
+                            walletLink.setAttribute('aria-busy', 'true');
+
+                            const patience = new Promise((resolve) => setTimeout(resolve, 20_000));
+                            await Promise.race([turnOn().catch(() => {}), patience]);
+
+                            walletLink.removeAttribute('aria-busy');
+                            walletHint.hidden = true;
+                            location.assign(walletLink.href);
+                        }, { once: true });
+                    }
+                @endif
+
                 if (isIphone && ! isInstalled) return show('iphone');
                 if (! isSupported) return show('browser');
                 if (Notification.permission === 'denied') return show('blocked');
-                if (Notification.permission !== 'granted' || ! memory.get()) return show('off');
+                if (Notification.permission !== 'granted' || memory.get() !== 'on') return show('off');
 
                 show('on');
                 subscribe().catch(() => show('off'));

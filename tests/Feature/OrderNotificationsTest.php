@@ -204,8 +204,8 @@ class OrderNotificationsTest extends TestCase
 
         $answer = $this->pressReady($this->order($card));
 
-        $this->assertSame(__('app.order_phone_notified'), $answer['body']);
-        $this->assertSame([], $answer['actions']);
+        $this->assertSame(__('app.order_wallet_notified'), $answer['body']);
+        $this->assertStringContainsString('https://wa.me/', $answer['actions'][0]['url'], 'Google may show the notice late.');
         $notice = $this->googleNotices()[0];
         $this->assertSame('TEXT_AND_NOTIFY', $notice['messageType']);
         $this->assertSame('طلبك رقم 55 جاهز', $notice['header']);
@@ -239,6 +239,30 @@ class OrderNotificationsTest extends TestCase
         $this->assertSame(__('app.order_phone_not_following'), $answer['body']);
         $this->assertStringContainsString('https://wa.me/', $answer['actions'][0]['url']);
         Exceptions::assertReportedCount($reports);
+    }
+
+    public function test_a_phone_that_allowed_notices_is_told_once_and_not_by_the_wallet_too(): void
+    {
+        Http::fake(['fcm.googleapis.com/*' => Http::response(status: 201)]);
+        $card = $this->cardInGoogleWallet(Http::response(['resource' => ['hasUsers' => true]]));
+        PushSubscription::factory()->create(['loyalty_card_id' => $card->id]);
+
+        $answer = $this->pressReady($this->order($card));
+
+        $this->assertSame(__('app.order_phone_notified'), $answer['body']);
+        $this->assertSame([], $answer['actions']);
+        $this->assertSame([], $this->googleNotices());
+    }
+
+    public function test_the_wallet_takes_over_when_the_browser_no_longer_accepts_notices(): void
+    {
+        Http::fake(['fcm.googleapis.com/*' => Http::response(status: 410)]);
+        $card = $this->cardInGoogleWallet(Http::response(['resource' => ['hasUsers' => true]]));
+        PushSubscription::factory()->create(['loyalty_card_id' => $card->id]);
+
+        $this->pressReady($this->order($card));
+
+        $this->assertCount(1, $this->googleNotices());
     }
 
     public function test_stamps_leave_a_notice_of_the_day_for_an_order(): void

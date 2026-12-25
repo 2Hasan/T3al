@@ -4,6 +4,7 @@ namespace App\Filament\Resources\Orders\Pages;
 
 use App\Actions\MarkOrderReady;
 use App\Actions\PlaceOrder;
+use App\Enums\OrderNotice;
 use App\Enums\OrderStatus;
 use App\Filament\Concerns\InteractsWithShop;
 use App\Filament\Resources\Orders\OrderResource;
@@ -191,9 +192,9 @@ class ManageOrders extends Page
             return;
         }
 
-        $isTold = $markOrderReady->handle($order);
+        $notice = $markOrderReady->handle($order);
         $this->refreshLanes();
-        $this->announceReady($order, $isTold);
+        $this->announceReady($order, $notice);
     }
 
     public function markCollected(int $orderId): void
@@ -262,10 +263,10 @@ class ManageOrders extends Page
     }
 
     /**
-     * Tells the cashier whether the customer's phone is being notified. If it is not, a
-     * WhatsApp message is one tap away.
+     * Tells the cashier whether the customer's phone is being notified. Unless it rings right
+     * away, a WhatsApp message is one tap away.
      */
-    protected function announceReady(Order $order, bool $isTold): void
+    protected function announceReady(Order $order, OrderNotice $notice): void
     {
         $notification = Notification::make()
             ->title(__('app.order_ready_number', ['number' => $order->number]))
@@ -274,10 +275,10 @@ class ManageOrders extends Page
         $customer = $order->loyaltyCard?->customer;
 
         if ($customer !== null) {
-            $notification->body($isTold ? __('app.order_phone_notified') : __('app.order_phone_not_following'));
+            $notification->body($notice->label());
         }
 
-        if ($customer !== null && ! $isTold) {
+        if ($customer !== null && $notice !== OrderNotice::Phone) {
             $notification->persistent()->actions([
                 Action::make('whatsapp')
                     ->label(__('app.send_whatsapp'))

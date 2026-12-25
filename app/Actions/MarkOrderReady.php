@@ -2,6 +2,7 @@
 
 namespace App\Actions;
 
+use App\Enums\OrderNotice;
 use App\Models\Order;
 use App\Models\PushSubscription;
 use App\Support\Brand;
@@ -11,31 +12,33 @@ use App\Support\WebPush;
 use function Illuminate\Support\defer;
 
 /**
- * Marks an order as ready and tells the customer: through the card in the phone's wallet, and
- * through the browser of every phone that asked for it. Browser notices go out after the page has
- * answered, so a slow push service never keeps the cashier waiting.
+ * Marks an order as ready and tells the customer. Browsers show a notice at once, so phones that
+ * allowed it are told that way, after the page has answered: a slow push service never keeps the
+ * cashier waiting. The card in the phone's wallet is for everybody else.
  */
 class MarkOrderReady
 {
     public function __construct(private NotifyWalletOfOrder $notifyWalletOfOrder) {}
 
-    /**
-     * @return bool whether a phone is being told
-     */
-    public function handle(Order $order): bool
+    public function handle(Order $order): OrderNotice
     {
         $order->markReady();
-        $isToldByWallet = $this->notifyWalletOfOrder->handle($order);
 
         $phones = $order->loyaltyCard?->pushSubscriptions()->get() ?? collect();
 
-        if ($phones->isNotEmpty()) {
-            defer(fn () => $phones->each(
-                fn (PushSubscription $phone): bool => WebPush::send($phone, self::message($order, $phone->locale)),
-            ));
+        if ($phones->isEmpty()) {
+            return $this->notifyWalletOfOrder->handle($order);
         }
 
-        return $isToldByWallet || $phones->isNotEmpty();
+        defer(function () use ($order, $phones): void {
+            $told = $phones->filter(fn (PushSubscription $phone): bool => WebPush::send($phone, self::message($order, $phone->locale)));
+
+            if ($told->isEmpty()) {
+                $this->notifyWalletOfOrder->handle($order);
+            }
+        });
+
+        return OrderNotice::Phone;
     }
 
     /**
